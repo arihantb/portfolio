@@ -1,159 +1,1070 @@
-@import"https://unpkg.com/open-props/easings.min.css";
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/* Departure Mono is drawn on an 11px grid, so it is sharpest at 11, 22, 33px… */
 @font-face {
-	font-family: 'San Francisco Pro';
-	src: url('./assets/fonts/San-Francisco-Pro.ttf') format('truetype');
+	font-family: "Departure Mono";
+	src: url("/fonts/DepartureMono-Regular.woff2") format("woff2");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
 }
 
-@font-face {
-	font-family: 'San Francisco Pro-Bold';
-	font-weight: 700;
-	src: url('./assets/fonts/San-Francisco-Pro.ttf') format('truetype');
-}
-
-.flip-text {
-	line-height: normal;
-	overflow: hidden;
-	position: relative;
-	display: inline-block;
-	text-decoration: none;
-	vertical-align: top;
-}
-
-.flip-text::before,
-.flip-text::after {
-	content: '';
-	position: absolute;
-	width: 100%;
-	left: 0;
-}
-
-.flip-text::after {
-	content: attr(data-replace);
-	height: 100%;
-	top: 0;
-	transform-origin: 100% 50%;
-	transform: translate3d(0, 100%, 0);
-	transition: transform .3s cubic-bezier(0.76, 0, 0.24, 1);
-	color: #78716c;
-}
-
-.flip-text:hover::after {
-	transform: translate3d(0, 0, 0);
-}
-
-.flip-text p {
-	display: inline-block;
-	transition: transform .3s cubic-bezier(0.76, 0, 0.24, 1);
-}
-
-.flip-text:hover p {
-	transform: translate3d(0, -100%, 0);
-}
-
-.sun-and-moon>:is(.moon, .sun, .sun-beams) {
-	transform-origin: center center
-}
-
-.sun-and-moon>:is(.moon, .sun) {
-	fill: var(--icon-fill);
-}
-
-.theme-toggle:is(:hover, :focus-visible)>.sun-and-moon>:is(.moon, .sun) {
-	fill: var(--icon-fill-hover);
-}
-
-.sun-and-moon>.sun-beams {
-	stroke: var(--icon-fill);
-	stroke-width: 2px
-}
-
-.theme-toggle:is(:hover, :focus-visible) .sun-and-moon>.sun-beams {
-	stroke: var(--icon-fill-hover);
-}
-
-[data-theme="dark"] .sun-and-moon>.sun {
-	transform: scale(1.75)
-}
-
-[data-theme="dark"] .sun-and-moon>.sun-beams {
-	opacity: 0
-}
-
-[data-theme="dark"] .sun-and-moon>.moon>circle {
-	transform: translate(-7px)
-}
-
-@supports (cx: 1) {
-	[data-theme="dark"] .sun-and-moon>.moon>circle {
-		transform: translate(0);
-		cx: 17
-	}
-}
-
-@media (prefers-reduced-motion: no-preference) {
-	.sun-and-moon>.sun {
-		transition: transform .5s var(--ease-elastic-3)
+@layer base {
+	html {
+		@apply bg-bg font-mono text-fg;
+		color-scheme: dark;
+		font-size: 16.5px;
+		-webkit-font-smoothing: none;
+		-moz-osx-font-smoothing: unset;
+		font-smooth: never;
+		scroll-behavior: smooth;
 	}
 
-	.sun-and-moon>.sun-beams {
-		transition: transform .5s var(--ease-elastic-4), opacity .5s var(--ease-3)
-	}
-
-	.sun-and-moon .moon>circle {
-		transition: transform .25s var(--ease-out-5)
-	}
-
-	@supports (cx: 1) {
-		.sun-and-moon .moon>circle {
-			transition: cx .25s var(--ease-out-5)
+	@media (min-width: 640px) {
+		html {
+			font-size: 22px;
 		}
 	}
 
-	[data-theme="dark"] .sun-and-moon>.sun {
-		transform: scale(1.75);
-		transition-timing-function: var(--ease-3);
-		transition-duration: .25s
+	body {
+		@apply leading-relaxed;
 	}
 
-	[data-theme="dark"] .sun-and-moon>.sun-beams {
-		transform: rotate(-25deg);
-		transition-duration: .15s
+	::selection {
+		@apply bg-pico-yellow text-bg;
 	}
 
-	[data-theme="dark"] .sun-and-moon>.moon>circle {
-		transition-delay: .25s;
-		transition-duration: .5s
+	:focus-visible {
+		outline: 2px dashed #ffec27;
+		outline-offset: 3px;
+	}
+
+	canvas,
+	svg.pixel {
+		image-rendering: pixelated;
+		shape-rendering: crispEdges;
 	}
 }
 
-@keyframes textColorAnimation {
+@layer components {
+
+	/* Links invert on hover, no easing — like an old menu. */
+	.link {
+		@apply underline decoration-faint decoration-2 underline-offset-4 hover:bg-fg hover:text-bg hover:no-underline;
+	}
+
+	.label {
+		@apply font-pixel text-[8px] uppercase leading-relaxed tracking-wider sm:text-[10px];
+	}
+}
+
+/* ------------------------------------------------------------ scroll scenes */
+/* src/lib/scroll.ts sets --p (0…1) on every .frame from its scroll position. */
+
+.frame {
+	--p: 0;
+}
+
+.frame>.edge {
+	position: absolute;
+	background: #fff;
+	pointer-events: none;
+}
+
+.frame>.edge-t {
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	transform-origin: left;
+	transform: scaleX(clamp(0, calc(var(--p) * 4), 1));
+}
+
+.frame>.edge-r {
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 2px;
+	transform-origin: top;
+	transform: scaleY(clamp(0, calc(var(--p) * 4 - 1), 1));
+}
+
+.frame>.edge-b {
+	bottom: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+	transform-origin: right;
+	transform: scaleX(clamp(0, calc(var(--p) * 4 - 2), 1));
+}
+
+.frame>.edge-l {
+	top: 0;
+	left: 0;
+	bottom: 0;
+	width: 2px;
+	transform-origin: bottom;
+	transform: scaleY(clamp(0, calc(var(--p) * 4 - 3), 1));
+}
+
+.frame-title {
+	opacity: 0;
+}
+
+.frame.is-on .frame-title {
+	opacity: 1;
+}
+
+/* Content blocks appear as they scroll in and vanish as they scroll out. */
+.step {
+	opacity: 0;
+	transform: translateY(12px);
+	transition: opacity 240ms steps(3), transform 240ms steps(3);
+}
+
+.step[data-show] {
+	opacity: 1;
+	transform: none;
+}
+
+/* Sections that carry part of the road don't slide, or what lies on the road (items, the
+   trophy, the hall road) would drift away from the knight standing on it. */
+.step:has([data-road]) {
+	transform: none;
+}
+
+/* "Achievement unlocked" pop. */
+.pop[data-show] {
+	animation: pop 480ms steps(4) both;
+	animation-delay: inherit;
+}
+
+@keyframes pop {
+	0% {
+		transform: scale(0.6);
+	}
+
+	60% {
+		transform: scale(1.08);
+	}
+
+	100% {
+		transform: scale(1);
+	}
+}
+
+/* ------------------------------------------------------------- adventurer */
+
+/* Appears with a pop when the start screen boots. Fill "backwards" only, so the
+   clip-path is gone afterwards and the held trophy / level-up text aren't clipped. */
+.spawn {
+	animation: spawn 420ms steps(4) backwards;
+}
+
+@keyframes spawn {
+	0% {
+		opacity: 0;
+		clip-path: inset(100% 0 0 0);
+	}
+
+	100% {
+		opacity: 1;
+		clip-path: inset(0 0 0 0);
+	}
+}
+
+/* "+ sword", "!" … pops up beside him (to the right), floats up and fades. */
+.level-up {
+	animation: level-up 1400ms steps(7) both;
+}
+
+@keyframes level-up {
+	0% {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	15% {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	75% {
+		opacity: 1;
+		transform: translateY(-14px);
+	}
+
+	100% {
+		opacity: 0;
+		transform: translateY(-22px);
+	}
+}
+
+/* Once the knight grabs the trophy, an outline is left where it stood. */
+.trophy-slot {
+	outline: 2px dashed transparent;
+	outline-offset: 2px;
+}
+
+.trophy-slot[data-collected] {
+	outline-color: #5f574f;
+}
+
+.trophy-slot[data-collected]>svg {
+	visibility: hidden;
+}
+
+/* ---------------------------------------------------------------- the fight */
+
+.hp-fill {
+	width: calc(var(--hp, 1) * 100%);
+}
+
+/* Bosses lie in wait until the knight gets close, then drop onto the road. */
+.encounter .boss-art,
+.encounter .boss-info {
+	opacity: 0;
+	transition: opacity 240ms steps(3), transform 320ms steps(4);
+}
+
+.encounter .boss-art {
+	transform: translateY(-40px);
+}
+
+.encounter[data-appear] .boss-art,
+.encounter[data-appear] .boss-info {
+	opacity: 1;
+	transform: none;
+}
+
+/* Beaten: the boss vanishes in a puff and its bar leaves for the solved list. */
+.encounter[data-appear][data-fled] .boss-art {
+	opacity: 0;
+	transform: translateY(-12px) scale(1.4);
+}
+
+.encounter[data-appear][data-fled] .boss-info {
+	opacity: 0;
+	transform: translate(60px, -20px);
+}
+
+/* Struck: flash and recoil. Striking back: lunge at the knight (who is to the left). */
+.encounter[data-hit] .monster-art {
+	filter: brightness(2.2);
+	transform: translateX(4px);
+}
+
+.encounter[data-attack] .monster-art {
+	transform: translateX(-10px) scale(1.06);
+}
+
+/* The "problems solved" list: rows slide in as each boss falls. */
+.solved-row {
+	opacity: 0;
+	transform: translateX(-80px);
+	transition: opacity 320ms steps(4), transform 420ms steps(6);
+}
+
+.solved-row[data-show] {
+	opacity: 1;
+	transform: none;
+}
+
+/* ----------------------------------------------------------- road and props */
+
+/* Teleport: a quick flicker when he leaves the box for the road (and back). */
+.teleport {
+	animation: teleport 560ms steps(1) both;
+}
+
+@keyframes teleport {
+	0%,
+	24%,
+	48%,
+	72% {
+		opacity: 1;
+	}
+
+	12%,
+	36%,
+	60% {
+		opacity: 0;
+	}
+
+	84% {
+		opacity: 0.4;
+	}
+
+	100% {
+		opacity: 1;
+	}
+}
+
+/* The campfire: cold logs until he lights it. */
+.campfire .fire-lit,
+.campfire .glow,
+.campfire .spark {
+	display: none;
+}
+
+.campfire[data-lit] .fire-lit,
+.campfire[data-lit] .glow,
+.campfire[data-lit] .spark {
+	display: block;
+}
+
+.campfire[data-lit] .fire-unlit {
+	display: none;
+}
+
+.campfire[data-lit] .fire-lit {
+	animation: pop 480ms steps(4) both;
+}
+
+/* The road window: a fixed circular fade, moved by transform only (no repaint of the page). */
+.road {
+	will-change: transform;
+	-webkit-mask-image: radial-gradient(circle closest-side, #000 30%, transparent 100%);
+	mask-image: radial-gradient(circle closest-side, #000 30%, transparent 100%);
+	opacity: 0;
+	transition: opacity 500ms steps(5);
+}
+
+.road[data-on] {
+	opacity: 1;
+}
+
+/* Nothing animates where it can't be seen: panes off screen (scroll.ts marks the ones in view
+   .is-on), items already picked up, and bosses not on the road. Saves a lot of repainting on
+   phones. */
+.frame:not(.is-on) *,
+[data-picked] > .pickup svg,
+.encounter:not([data-appear]) .monster-art {
+	animation-play-state: paused !important;
+}
+
+.encounter[data-gone] {
+	display: none;
+}
+
+/* Items on the road: a gentle bob until picked up, then a sparkle and gone. */
+.pickup svg {
+	animation: bob 1.4s steps(2) infinite;
+}
+
+.pickup {
+	transition: opacity 260ms steps(3), transform 260ms steps(3);
+}
+
+[data-picked] > .pickup {
+	opacity: 0;
+	transform: translate(-50%, -50%) translateY(-16px) scale(1.4);
+}
+
+/* The fallen bosses, beside the road once the story is complete: greyed, posed dead, and
+   seen only inside the knight's light. */
+.carcass {
+	opacity: 0;
+	transition: opacity 400ms steps(4);
+	filter: grayscale(0.7) brightness(0.55);
+	pointer-events: none;
+}
+
+.carcass[data-near] {
+	opacity: 1;
+}
+
+.carcass svg {
+	transform-origin: 50% 100%;
+}
+
+.carcass-slime svg {
+	transform: scaleY(0.4); /* a puddle */
+}
+
+.carcass-goblin svg {
+	transform-origin: 50% 50%;
+	transform: rotate(90deg); /* on its side */
+}
+
+.carcass-dragon svg {
+	transform-origin: 50% 50%;
+	transform: scaleY(-1) scale(0.85); /* belly up */
+}
+
+/* The camp clearing: soft, ragged ends rather than a hard rectangle. */
+.campsite {
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 20px), transparent);
+	mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 20px), transparent);
+}
+
+/* The castle wall behind the doors: dark stone bricks (3px pixels, 2px on phones),
+   fading out towards the top. */
+.castle-wall {
+	position: relative;
+	isolation: isolate;
+}
+
+.castle-wall::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background-color: #000;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='8' shape-rendering='crispEdges'%3E%3Crect width='16' height='8' fill='%23000'/%3E%3Crect x='0' y='0' width='7' height='3' fill='%23161e3a'/%3E%3Crect x='8' y='0' width='7' height='3' fill='%23161e3a'/%3E%3Crect x='0' y='0' width='7' height='1' fill='%231d2b53'/%3E%3Crect x='8' y='0' width='7' height='1' fill='%231d2b53'/%3E%3Crect x='0' y='4' width='3' height='3' fill='%23161e3a'/%3E%3Crect x='4' y='4' width='7' height='3' fill='%23161e3a'/%3E%3Crect x='12' y='4' width='4' height='3' fill='%23161e3a'/%3E%3Crect x='0' y='4' width='3' height='1' fill='%231d2b53'/%3E%3Crect x='4' y='4' width='7' height='1' fill='%231d2b53'/%3E%3Crect x='12' y='4' width='4' height='1' fill='%231d2b53'/%3E%3C/svg%3E");
+	background-size: 32px 16px;
+	background-position: left bottom;
+	image-rendering: pixelated;
+	/* Fades out at the top and at both ends. */
+	-webkit-mask-image: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+	-webkit-mask-composite: source-in;
+	mask-image: linear-gradient(to top, #000 70%, transparent), linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+	mask-composite: intersect;
+}
+
+/* The hall road fades out at both ends, the same on each side. It stays clear of the T-junction
+   on the left (the first ~32px): the main road draws that, so it only shows around the knight. */
+.hall-road {
+	/* Symmetric: the strip reaches equally far past the content on both sides, and fades the same. */
+	-webkit-mask-image: linear-gradient(to right, transparent 34px, #000 80px, #000 calc(100% - 80px), transparent calc(100% - 34px));
+	mask-image: linear-gradient(to right, transparent 34px, #000 80px, #000 calc(100% - 80px), transparent calc(100% - 34px));
+}
+
+@media (max-width: 639px) {
+	.hall-road {
+		-webkit-mask-image: linear-gradient(to right, transparent 30px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 30px));
+		mask-image: linear-gradient(to right, transparent 30px, #000 64px, #000 calc(100% - 64px), transparent calc(100% - 30px));
+	}
+}
+
+/* The grass path into camp: visible for a short way, fading out upwards. */
+.camp-path {
+	-webkit-mask-image: linear-gradient(to top, #000 40%, transparent);
+	mask-image: linear-gradient(to top, #000 40%, transparent);
+}
+
+@media (min-width: 640px) {
+	.castle-wall::before {
+		background-size: 48px 24px;
+	}
+}
+
+/* Flambeaux between the doors: warm, flickering pools of light on the wall. */
+.sconce-glow {
+	position: absolute;
+	left: 50%;
+	top: 0;
+	width: 120px;
+	height: 120px;
+	transform: translate(-50%, -40%);
+	background: radial-gradient(circle, rgb(255 163 0 / 0.28), transparent 62%);
+	pointer-events: none;
+	animation: glow 1.4s steps(3) infinite alternate;
+}
+
+/* "+ sword", "+ health" …: plain text that floats up from above his head and fades. */
+.float-up {
+	animation: float-up 2600ms steps(16) both;
+	text-shadow: 2px 2px 0 #000;
+}
+
+@keyframes float-up {
+	0% {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+
+	10% {
+		opacity: 1;
+		transform: translateY(0);
+	}
+
+	75% {
+		opacity: 1;
+		transform: translateY(-30px);
+	}
+
+	100% {
+		opacity: 0;
+		transform: translateY(-40px);
+	}
+}
+
+/* The camp: until the fire is lit, the grass, the path and the cold logs fade in only once the
+   knight's light reaches them ([data-near], set from components/Journey). The shelf appears
+   once the fire is lit. */
+.campfire .camp-reveal {
+	transition: opacity 450ms steps(5);
+}
+
+.campfire:not([data-lit]) .camp-reveal:not([data-near]) {
+	opacity: 0;
+}
+
+.campfire .shelf {
+	opacity: 0;
+	transition: opacity 400ms steps(4);
+}
+
+.campfire[data-shelf-on] .shelf {
+	opacity: 1;
+}
+
+/* Trophy shelf: the first slot fills when the knight shelves it; the rest wait for future papers. */
+.shelf-slot {
+	transition: opacity 300ms steps(3), transform 300ms steps(3);
+}
+
+.shelf-trophy {
+	opacity: 0;
+	transform: translateY(-12px);
+}
+
+.shelf[data-filled] .shelf-trophy {
+	opacity: 1;
+	transform: none;
+}
+
+.shelf-empty {
+	border: 2px dashed #5f574f;
+	opacity: 0.6;
+}
+
+/* --------------------------------------------------------------- dialogue */
+
+/* A pixel speech bubble whose text types out (the font is monospace). */
+.bubble {
+	position: absolute;
+	bottom: calc(100% + 22px);
+	left: 50%;
+	transform: translateX(-50%);
+	padding: 4px 8px;
+	border: 2px solid #fff;
+	background: #000;
+	font-size: 0.6rem;
+	line-height: 1.4;
+	white-space: nowrap;
+	z-index: 45;
+}
+
+.bubble::after {
+	content: "";
+	position: absolute;
+	left: 50%;
+	top: 100%;
+	width: 8px;
+	height: 8px;
+	background: #000;
+	border-right: 2px solid #fff;
+	border-bottom: 2px solid #fff;
+	transform: translate(-50%, -4px) rotate(45deg);
+}
+
+.bubble span {
+	display: inline-block;
+	overflow: hidden;
+	vertical-align: bottom;
+	animation: type calc(var(--n) * 38ms) steps(var(--n)) both;
+}
+
+@keyframes type {
 	from {
-		color: #d6d3d1;
+		width: 0;
 	}
 
 	to {
-		color: #78716c;
+		width: calc(var(--n) * 1ch);
 	}
 }
 
-.theme-toggle>svg {
-	inline-size: 100%;
-	block-size: 100%;
-	stroke-linecap: round;
+.knight-bubble {
+	bottom: calc(100% + 40px);
 }
 
-.markdown-body {
-	background-color: transparent !important;
-	font-family: 'San Francisco Pro', 'sans-serif' !important;
-	font-size: 18px !important;
+@media (min-width: 640px) {
+	.knight-bubble {
+		bottom: calc(100% + 46px);
+	}
 }
 
-.markdown-body>h2 {
-	font-size: 30px !important;
-	border-bottom: none !important;
+/* Pick-ups and alerts use the same slot, in yellow. */
+.gain-bubble {
+	border-color: #ffec27;
+	color: #ffec27;
+}
+
+.gain-bubble::after {
+	border-color: #ffec27;
+}
+
+/* Near the right edge, his bubble opens towards the left. */
+.hero-sprite[data-edge] .knight-bubble {
+	left: auto;
+	right: 0;
+	transform: none;
+}
+
+.hero-sprite[data-edge-left] .knight-bubble {
+	left: 0;
+	transform: none;
+}
+
+.hero-sprite[data-edge-left] .knight-bubble::after {
+	left: 16px;
+	transform: translate(0, -4px) rotate(45deg);
+}
+
+.hero-sprite[data-edge] .knight-bubble::after {
+	left: auto;
+	right: 16px;
+	transform: translate(0, -4px) rotate(45deg);
+}
+
+/* Face to face with a boss: his bubble sits wholly to his left, and the boss's opens to the
+   right from the boss, so they never overlap. Phones are too narrow for that: there his bubble
+   rises above the boss's instead. */
+.hero-sprite[data-boss-near] .knight-bubble {
+	left: auto;
+	right: calc(100% - 10px);
+	transform: none;
+}
+
+.hero-sprite[data-boss-near] .knight-bubble::after {
+	left: auto;
+	right: 10px;
+	transform: translate(0, -4px) rotate(45deg);
+}
+
+@media (max-width: 639px) {
+	.hero-sprite[data-boss-near] .knight-bubble {
+		right: auto;
+		left: 0;
+		bottom: calc(100% + 84px);
+	}
+
+	.hero-sprite[data-boss-near] .knight-bubble::after {
+		left: 16px;
+		right: auto;
+	}
+}
+
+/* Bosses speak only for a moment when they appear. */
+.boss-bubble {
+	display: none;
+	bottom: calc(100% + 52px);
+	border-color: var(--c);
+}
+
+.boss-bubble::after {
+	border-color: var(--c);
+}
+
+.encounter[data-appear][data-talk]:not([data-fled]) .boss-bubble {
+	display: block;
+}
+
+/* The last boss stands near the right edge: open its bubble towards the left. */
+.boss-bubble-end {
+	left: auto;
+	right: 0;
+	transform: none;
+}
+
+.boss-bubble-end::after {
+	left: auto;
+	right: 16px;
+	transform: translate(0, -4px) rotate(45deg);
+}
+
+/* (Desktop: every boss bubble opens to the right, away from the knight.) */
+@media (min-width: 640px) {
+	.boss-bubble,
+	.boss-bubble-end {
+		left: 0;
+		right: auto;
+		transform: none;
+	}
+
+	.boss-bubble::after,
+	.boss-bubble-end::after {
+		left: 16px;
+		right: auto;
+		transform: translate(0, -4px) rotate(45deg);
+	}
+}
+
+
+.health-pop {
+	animation: pop 480ms steps(4) both;
+}
+
+.hop {
+	animation: hop 1.6s steps(8) infinite;
+}
+
+@keyframes hop {
+
+	0%,
+	60%,
+	100% {
+		transform: translateY(0);
+	}
+
+	75% {
+		transform: translateY(-10px);
+	}
+
+	88% {
+		transform: translateY(-4px);
+	}
+}
+
+.hover {
+	animation: hover 1.4s steps(4) infinite;
+}
+
+@keyframes hover {
+	50% {
+		transform: translateY(-5px);
+	}
+}
+
+.slash-fx {
+	animation: slash-fx 220ms steps(3) both;
+}
+
+@keyframes slash-fx {
+	from {
+		opacity: 0;
+		transform: translate(-6px, 4px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+/* --------------------------------------------------------------- the fire */
+
+.campfire .glow {
+	position: absolute;
+	left: 50%;
+	bottom: -10%;
+	width: 220%;
+	height: 90%;
+	transform: translateX(-50%);
+	background: radial-gradient(ellipse at center, rgb(255 163 0 / 0.28), transparent 65%);
+	animation: glow 1.2s steps(3) infinite alternate;
+}
+
+@keyframes glow {
+	to {
+		opacity: 0.55;
+	}
+}
+
+.campfire .spark {
+	position: absolute;
+	left: 45%;
+	bottom: 55%;
+	width: 3px;
+	height: 3px;
+	background: #ffec27;
+	animation: spark 1.5s steps(8) infinite;
+}
+
+.campfire .spark-2 {
+	left: 30%;
+	background: #ffa300;
+	animation-delay: 0.5s;
+	animation-duration: 1.8s;
+}
+
+.campfire .spark-3 {
+	left: 62%;
+	animation-delay: 1s;
+	animation-duration: 1.3s;
+}
+
+@keyframes spark {
+	0% {
+		opacity: 1;
+		transform: translate(0, 0);
+	}
+
+	100% {
+		opacity: 0;
+		transform: translate(6px, -46px);
+	}
+}
+
+/* A carrier pigeon flies off with the letter. */
+.pigeon {
+	animation: fly-away 1.7s steps(17) forwards;
+}
+
+@keyframes fly-away {
+	0% {
+		transform: translate(-50%, -50%) scale(0.6);
+		opacity: 0;
+	}
+
+	10% {
+		opacity: 1;
+	}
+
+	100% {
+		transform: translate(380px, -520px) scale(1);
+		opacity: 0.9;
+	}
+}
+
+/* The room behind a door. */
+.room-in {
+	animation: boot-in 360ms steps(4) both;
+}
+
+/* --------------------------------------------------------------- one-offs */
+
+.boot {
+	animation: boot-in 320ms steps(4) both;
+	animation-delay: calc(var(--i, 0) * 110ms);
+}
+
+@keyframes boot-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+.pixel-wipe {
+	animation: pixel-wipe 900ms steps(9) both;
+}
+
+@keyframes pixel-wipe {
+	from {
+		clip-path: inset(0 100% 0 0);
+	}
+
+	to {
+		clip-path: inset(0 0 0 0);
+	}
+}
+
+.blink {
+	animation: blink 1s steps(1) infinite;
+}
+
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+
+.bob {
+	animation: bob 1.2s steps(2) infinite;
+}
+
+.slot:hover .slot-icon {
+	animation: bob 500ms steps(2) infinite;
+}
+
+@keyframes bob {
+	50% {
+		transform: translateY(-4px);
+	}
+}
+
+/* Chunky buttons with a coloured drop shadow that you can "press". */
+.btn {
+	@apply inline-flex items-center gap-3 border-2 border-fg bg-bg px-4 py-2 font-pixel text-[9px] uppercase sm:text-[10px];
+	box-shadow: 4px 4px 0 var(--c, #fff);
+}
+
+.btn:hover {
+	transform: translate(-2px, -2px);
+	box-shadow: 6px 6px 0 var(--c, #fff);
+}
+
+.btn:active {
+	transform: translate(4px, 4px);
+	box-shadow: 0 0 0 var(--c, #fff);
+}
+
+/* The start screen on wider screens: padding that scales with the window's height. */
+@media (min-width: 640px) {
+	.whoami {
+		padding-top: clamp(28px, 4.5vh, 48px);
+		padding-bottom: clamp(18px, 3.5vh, 40px);
+	}
+}
+
+/* The start screen on phones: compact type so it fits one screen. */
+@media (max-width: 639px) {
+	.whoami {
+		padding-top: 24px;
+		padding-bottom: 14px;
+	}
+
+	.whoami dl {
+		font-size: 12.5px;
+	}
+
+	.whoami section > p:first-child {
+		font-size: 11.5px;
+		line-height: 1.42;
+	}
+
+	.whoami section,
+	.whoami section > div {
+		margin-top: 16px;
+	}
+
+	.whoami ul {
+		font-size: 10.5px;
+	}
+}
+
+/* The start screen on short phones: a notch tighter, so it still fits one screen. */
+@media (max-width: 639px) and (max-height: 780px) {
+	.whoami {
+		padding-top: 28px;
+		padding-bottom: 20px;
+	}
+
+	.whoami dl {
+		font-size: 11px;
+		line-height: 1.35;
+	}
+
+	.whoami section > p:first-child {
+		font-size: 10.5px;
+		line-height: 1.3;
+	}
+
+	.whoami section,
+	.whoami section > div {
+		margin-top: 10px;
+	}
+
+	.whoami ul {
+		font-size: 9.5px;
+	}
+
+	.whoami h1 {
+		font-size: 13px;
+	}
+
+	.whoami .btn-start {
+		padding: 7px 16px;
+	}
+
+	.whoami ul {
+		row-gap: 2px;
+	}
+
+	.whoami [data-stop="start"] {
+		width: 48px;
+		height: 48px;
+	}
+
+	.whoami .btn-start {
+		padding: 9px 18px;
+	}
+}
+
+/* "Start quest": bigger; once pressed it looks switched off. */
+.btn-start {
+	@apply px-6 py-3 text-[10px] sm:px-8 sm:py-3.5 sm:text-[13px];
+}
+
+.btn-start:disabled,
+.btn-start:disabled:hover,
+.btn-start:disabled:active {
+	border-color: #5f574f;
+	color: #5f574f;
+	box-shadow: none;
+	transform: none;
+	cursor: default;
+}
+
+/* ------------------------------------------------------------------- code */
+
+code,
+pre {
+	font-variant-ligatures: none;
+}
+
+.code-block .token.keyword {
+	@apply text-pico-pink;
+}
+
+.code-block .token.builtin {
+	@apply text-pico-blue;
+}
+
+.code-block .token.function {
+	@apply text-pico-yellow;
+}
+
+.code-block .token.class-name {
+	@apply text-pico-orange;
+}
+
+.code-block .token.string,
+.code-block .token.triple-quoted-string {
+	@apply text-pico-green;
+}
+
+.code-block .token.number {
+	@apply text-pico-orange;
+}
+
+.code-block .token.boolean,
+.code-block .token.constant {
+	@apply text-pico-red;
+}
+
+.code-block .token.comment {
+	@apply text-pico-lavender;
+}
+
+.code-block .token.operator {
+	@apply text-pico-peach;
+}
+
+.code-block .token.punctuation {
+	@apply text-faint;
+}
+
+.katex {
+	font-size: 1em;
+}
+
+.katex-display {
+	@apply overflow-x-auto overflow-y-hidden py-1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+
+	*,
+	*::before,
+	*::after {
+		animation-duration: 1ms !important;
+		animation-delay: 0ms !important;
+		animation-iteration-count: 1 !important;
+		transition: none !important;
+	}
 }

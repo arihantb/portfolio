@@ -1,0 +1,12 @@
+PWD /home/arihant/Projects/portfolio/resume
+INPUT /nix/store/42g3yfdw4dvv7h3igd8aqjkfsi4nc5a4-texlive-combined-2024/share/texmf-var/web2c/texmf.cnf
+INPUT /nix/store/42g3yfdw4dvv7h3igd8aqjkfsi4nc5a4-texlive-combined-2024/share/texmf-var/web2c/xetex/xelatex.fmt
+INPUT resume.tex
+OUTPUT resume.log
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/article.cls
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/article.cls
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/size11.clo
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/size11.clo
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/size11.clo
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/latexsym.sty
+INPUT /nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/latexsym.sty

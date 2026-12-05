@@ -1,0 +1,170 @@
+%-------------------------
+% Resume in Latex
+% Author : Arihant Bedagkar
+% License : MIT
+%------------------------
+
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{ragged2e}
+\usepackage{fontspec}
+\setmainfont[
+BoldItalicFont=cambria-bold-italic.ttf,
+BoldFont=cambria-bold.ttf,
+ItalicFont=cambria-italic.ttf]{cambria.ttc}
+\usepackage{fontawesome5}
+
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeItem}[2]{
+  \item\large{
+    \textbf{#1:}{ #2 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeItemInfo}[3]{
+  \item\large{
+    \textbf{#1:}{ #2 \hfill\small{\textit{#3}} \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-1pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{\large #1} & \textbf{#2} \\
+      \textit{#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-5pt}
+}
+
+\newcommand{\resumeSubSubheading}[2]{
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \textit{\small #1} & \textit{\small #2} \\
+    \end{tabular*}\vspace{-5pt}
+}
+
+\newcommand{\resumeSubItem}[2]{\resumeItem{#1}{#2}\vspace{-4pt}}
+
+\renewcommand{\labelitemii}{$\circ$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=*]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+%-------------------------------------------
+%%%%%%  CV STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+\begin{document}
+%----------HEADING-----------------
+\begin{tabular*}{\textwidth}{l@{\extracolsep{\fill}}r}
+  \textbf{\Huge \href{https://arihantb.com}{Arihant Bedagkar}} & {} \\ [10pt]
+  \textbf{\Large Researcher} & \faIcon{map-marker-alt} Pune, IN \\ [5pt]
+  \faIcon{envelope} \href{mailto:arihantbedagkar@gmail.com}{arihantbedagkar@gmail.com} & \faIcon{phone-alt} \href{tel:+917972099451}{+91 79720 99451} \\ [5pt]
+  \faIcon{linkedin} \href{https://www.linkedin.com/in/arihantbedagkar}{arihantbedagkar} & \faIcon{github} \href{https://github.com/arihantb}{arihantb} \\ [5pt]
+\end{tabular*}
+
+%-----------WORK EXPERIENCE-----------------
+\section{Experience}
+  \smallskip
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {TCS - TRDDC}{}
+      {Researcher}{Sep. 2021 -- Present}
+      \begin{itemize}
+        \item Developed the \textbf{Data Mapping Co-Pilot} for automating schema matching and data transformation.
+        \item Enhanced the \textbf{Deductive Search Synthesizer} to improve search efficiency through benchmarking.
+        \item Conducted advanced research in \textbf{Gen-AI}, integrating \textbf{LLMs} with \textbf{Microsoft PROSE} for a neuro-symbolic approach with deterministic outputs.
+        \item Implemented a \textbf{RAG-based} framework to optimize performance.
+        \item Engineered and deployed \textbf{APIs} for internal tool accessibility.
+        \item Delivered \textbf{three PoCs} and \textbf{one pilot}, cutting migration project efforts by \textbf{40\%}.
+      \end{itemize}
+    \resumeSubheading
+      {Amazon}{}
+      {Software Engineer Intern}{Feb. 2021 -- Aug. 2021}
+      \begin{itemize}
+        \item Automated a system via \textbf{RESTful APIs}, reducing latency and improving service performance, saving approx. \textbf{INR 2.8M} annually.
+        \item Implemented \textbf{Amazon Kinesis Firehose} for enhanced monitoring using \textbf{Business Metrics}.
+        \item Demonstrated proficiency in \textbf{AWS services} including SNS/SQS, S3, SWF, DynamoDB, CloudWatch and Lambda.
+      \end{itemize}
+  \resumeSubHeadingListEnd
+
+%-----------EDUCATION-----------------
+\section{Education}
+  \smallskip
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Walchand College of Engineering}{B. Tech}
+      {Computer Science and Engineering; CPI: 8.06}{Aug. 2017 -- Jul. 2021}
+  \resumeSubHeadingListEnd
+
+%-----------PROJECTS-----------------
+\section{Projects}
+  \smallskip
+  \resumeSubHeadingListStart
+    \resumeItemInfo
+      {\href{https://github.com/arihantb/abstractive-review-summarization}{Abstractive Review Summarization}}{Attentional Seq-2-Seq RNN}{Aug. 2020 -- Jun. 2021}
+    \resumeItemInfo
+      {\href{https://github.com/arihantb/alzheimers-disease-detection}{Alzheimer's Disease Detection}}{Orienteering, Unity Game Engine}{Jan. 2020 -- Jun. 2020}
+    \resumeItemInfo
+      {\href{https://github.com/arihantb/weather-monitoring-station}{Weather Monitoring Station}}{Arduino, ARIMA}{Jul. 2019 -- Dec. 2019}
+  \resumeSubHeadingListEnd
+
+%--------TECHNICAL SKILLS------------
+\section{Technical Skills}
+  \smallskip
+  \resumeSubHeadingListStart
+    \resumeItem{Languages}{Python, Java, JavaScript, TypeScript, C\#, SQL.}
+    \resumeItem{Data Science}{RAG, Program Synthesis, Statistics, ML, DL, NLP.}
+    \resumeItem{Tools}{LLM, React, .NET, Git, MongoDB, AWS.}
+  \resumeSubHeadingListEnd
+  
+%--------ACHIEVEMENTS------------
+\section{Achievements}
+  \smallskip
+  \resumeSubHeadingListStart
+    \resumeItem{Smart India Hackathon - 2020}{Top 4 team out of 50+.}
+    \resumeItem{Amazon Coding Contest - 2022}{Top 100 among 20k+.}
+  \resumeSubHeadingListEnd
+
+%--------PUBLICATIONS------------
+\section{Publications}
+  \smallskip
+  \resumeSubHeadingListStart
+    \resumeItemInfo{\href{https://icse2025-seip.hotcrp.com/doc/icse2025-seip-paper150.pdf}{ICSE SEIP 2025}}{\textit{LLM Driven Smart Assistant for Data Mapping}}{Oct. 2024}
+  \resumeSubHeadingListEnd
+
+%-------------------------------------------
+\end{document}

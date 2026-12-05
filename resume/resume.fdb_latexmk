@@ -1,0 +1,20 @@
+# Fdb version 4
+["xdvipdfmx"] 0 "resume.xdv" "resume.pdf" "resume" 0 -1
+  "resume.xdv" 0 -1 0 "xelatex"
+  (generated)
+  "resume.pdf"
+  (rewritten before read)
+["xelatex"] 1796407020.3858 "resume.tex" "resume.xdv" "resume" 1796407025.08143 2
+  "/nix/store/42g3yfdw4dvv7h3igd8aqjkfsi4nc5a4-texlive-combined-2024/share/texmf-var/web2c/texmf.cnf" 1 43815 1ec383acc1601e103050692c761fa227 ""
+  "/nix/store/42g3yfdw4dvv7h3igd8aqjkfsi4nc5a4-texlive-combined-2024/share/texmf-var/web2c/xetex/xelatex.fmt" 1 5630478 7eeba5c6f43a6217c541b17de252c13e ""
+  "/nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/article.cls" 1 20144 63d8bacaf52e5abf4db3bc322373e1d4 ""
+  "/nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/latexsym.sty" 1 2853 45a98f589f86476fadff19a8edda5ea9 ""
+  "/nix/store/4xf5i53hk91xw0pskvvgjzzv7wjgnax5-texlive-combined-2024-texmfdist/tex/latex/base/size11.clo" 1 8464 e73911cdcc738e82d6adccd28e654bb1 ""
+  "fullpage.sty" 0 -1 0 ""
+  "resume.aux" 1796407020.38512 32 3985256e7290058c681f74d7a3565a19 "xelatex"
+  "resume.tex" 1796406466.72959 6220 abad3ef4a43a30431ceef685d8f528e5 ""
+  (generated)
+  "resume.aux"
+  "resume.log"
+  "resume.xdv"
+  (rewritten before read)
