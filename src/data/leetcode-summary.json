@@ -1,17 +1,17 @@
 {
-  "solved": 2524,
-  "ranking": 1046,
+  "solved": 2526,
+  "ranking": 1043,
   "easy": {
     "solved": 825,
     "total": 978
   },
   "medium": {
-    "solved": 1279,
-    "total": 2155
+    "solved": 1280,
+    "total": 2158
   },
   "hard": {
-    "solved": 420,
-    "total": 996
+    "solved": 421,
+    "total": 997
   },
-  "syncedAt": "2026-12-04T21:17:40.616Z"
+  "syncedAt": "2026-12-06T00:00:09.505Z"
 }
