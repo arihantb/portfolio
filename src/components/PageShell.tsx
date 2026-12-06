@@ -31,7 +31,7 @@ export const PageShell = ({
   const path = ["~", ...crumbs.map((crumb) => crumb.label.toLowerCase())].join("/");
 
   return (
-    <div className="mx-auto max-w-4xl px-5 py-5">
+    <div className="mx-auto max-w-5xl px-2.5 py-3 sm:px-5 sm:py-5">
       <Starfield />
       <nav aria-label="Breadcrumb" className="label mb-10 mt-4 flex flex-wrap gap-x-2 gap-y-1 text-dim">
         <span aria-hidden>&gt;</span>

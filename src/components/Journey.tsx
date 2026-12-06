@@ -1,6 +1,8 @@
 import React, { memo, RefObject, useEffect, useRef, useState } from "react";
+import { getHud, subscribeHud, updateHud } from "../lib/hud";
 import { prefersReducedMotion } from "../lib/motion";
 import { hero, HeroFrame, HERO_SIZE } from "../lib/hero";
+import { sfx } from "../lib/sfx";
 import { cobbleTile, dirtTile, grassTile, PALETTE, pigeon, slash, torchSmall, trophySmall } from "../lib/sprites";
 import { PixelArt, pixelPaths } from "./PixelArt";
 
@@ -39,9 +41,11 @@ export const journey: {
   start: (() => void) | null;
   /** Starts the story over from the top. */
   restart: (() => void) | null;
+  /** Jump directly to a section (0..5), sprinting the knight there at high speed. */
+  jumpTo: ((section: number) => void) | null;
   /** Keep a programmatic scroll from jumping over an unplayed gate. */
   clampScroll: ((from: number, to: number) => number) | null;
-} = { enterDoor: null, sendPigeon: null, keyStep: null, start: null, restart: null, clampScroll: null };
+} = { enterDoor: null, sendPigeon: null, keyStep: null, start: null, restart: null, jumpTo: null, clampScroll: null };
 
 const FACE_ZOOM = 3;
 const ZOOM_LENGTH = 360; // px of scrolling the opening zoom takes
@@ -54,8 +58,9 @@ const GRASS_FROM = 260;
 const FIGHT_LENGTH = 700; // px of scrolling each fight takes
 const CAMP_STEP = 300; // px of scrolling to light the fire, and again to shelve the trophy
 const REST_LENGTH = 600; // px of story to sit down by the fire
-/** Health regained per second once he rests by the fire. */
+/** Health regained per second once he rests by the fire (and fast rate on menu jump). */
 const HEAL_RATE = 0.16;
+const FAST_HEAL_RATE = 1.6;
 /** The camera never moves faster than this, so a change of pane is a glide, not a jump (px/s). */
 const CAMERA_MAX_SPEED = 1800;
 const KNIGHT_DAMAGE = [0.15, 0.25, 0.45]; // health lost to each boss
@@ -135,7 +140,7 @@ const settledRect = (element: Element) => {
 };
 
 const Tile = ({ id, rows }: { id: string; rows: string[] }) => (
-  <pattern id={id} width={16} height={16} patternUnits="userSpaceOnUse">
+  <pattern id={id} width={rows[0].length * 2} height={rows.length * 2} patternUnits="userSpaceOnUse">
     <g transform="scale(2)">
       {pixelPaths(rows).map((path) => (
         <path key={path.fill} d={path.d} fill={path.fill} />
@@ -185,6 +190,11 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
   /** One bubble at a time: spoken lines, and "+ sword"-style pick-ups (kind "gain"). */
   const [speech, setSpeech] = useState<{ text: string; key: number; kind?: "gain" } | null>(null);
   const [pigeons, setPigeons] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [godMode, setGodMode] = useState(getHud().godMode);
+  const [sparkle, setSparkle] = useState(0);
+  const [dmgPop, setDmgPop] = useState<{ id: number; text: string; crit: boolean } | null>(null);
+
+  useEffect(() => subscribeHud((st) => setGodMode(st.godMode)), []);
 
   useEffect(() => {
     const reduced = prefersReducedMotion();
@@ -242,6 +252,8 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       doorAbort: 0,
       insideDoor: null as InsideDoor | null,
       locked: false,
+      jumping: false,
+      fastCamp: false,
       // Latest layout, shared with the input handlers.
       track: [] as Item[],
       points: [] as Point[],
@@ -272,7 +284,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     let roadD = "";
 
     /** Set up below: the campfire scene. */
-    let playCamp = () => {};
+    let playCamp: (fast?: boolean) => void = () => {};
     /** Set up below: walks him up to a boss that has just come into view. */
     let approachBoss: (m: number, boss: HTMLElement) => void = () => {};
 
@@ -282,7 +294,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       const root = container.current;
       if (!root) return false;
       const origin = root.getBoundingClientRect();
-      s.pathSize = root.clientWidth >= 600 ? 72 : 48;
+      s.pathSize = root.clientWidth >= 640 ? 72 : 48;
       s.origin = { left: origin.left, top: origin.top };
 
       // Measured where they settle, so reveal animations never move the road.
@@ -459,13 +471,14 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
               for (let y = from, row = 0; y < to; y += CELL, row++) {
                 const value = amount(y + CELL / 2);
                 if (value <= 0) continue;
+                const h = Math.min(CELL, to - y);
                 if (value >= 1) {
-                  out += `<rect x="${left}" y="${y}" width="${w}" height="${CELL}" fill="${fill}"/>`;
+                  out += `<rect x="${left}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
                   continue;
                 }
                 for (let x = 0, col = 0; x < w; x += CELL, col++) {
                   if (value > BAYER[(row % 4) * 4 + (col % 4)])
-                    out += `<rect x="${left + x}" y="${y}" width="${Math.min(CELL, w - x)}" height="${CELL}" fill="${fill}"/>`;
+                    out += `<rect x="${left + x}" y="${y}" width="${Math.min(CELL, w - x)}" height="${h}" fill="${fill}"/>`;
                 }
               }
               return out;
@@ -537,7 +550,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
 
     /** A pick-up ("+ sword", "+ health") floats up as plain text; an alert ("!") is a bubble. */
     const announce = (text: string, now: number, evenBackwards = false) => {
-      if (reduced || s.complete || (!s.forward && !evenBackwards)) return;
+      if (reduced || s.complete || s.jumping || (!s.forward && !evenBackwards)) return;
       if (text.startsWith("+")) {
         const id = now + Math.random();
         setFloats((list) => [...list, { id, text }]);
@@ -560,7 +573,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       s.said.add(key);
       // Lines are only ever spoken on the way forward, never when walking back (and the story's
       // lines only the first time through).
-      if (!s.forward || s.complete) return;
+      if (!s.forward || s.complete || s.jumping) return;
       const line = LINES.find(([k]) => k === key)?.[1];
       if (!line || reduced) return;
       s.speechAt = s.lastD;
@@ -612,7 +625,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
           void figure.offsetWidth; // restart the animation
           figure.classList.add("teleport");
         }
-        if (onRoad && !firstFrame && !reduced && !s.complete) {
+        if (onRoad && !firstFrame && !reduced && !s.complete && !s.jumping) {
           s.speechAt = d;
           setSpeech({ text: "Let's begin the quest!", key: now });
           window.clearTimeout(s.speechTimer);
@@ -620,7 +633,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         }
       }
       const target = !onRoad ? s.stopPoint.start : s.mode === "path" ? s.pathPoint : s.doorPos;
-      const follow = firstFrame || teleported || reduced || s.mode !== "path" ? 1 : 1 - Math.exp(-dt * 14);
+      const follow = firstFrame || teleported || reduced || s.mode !== "path" ? 1 : 1 - Math.exp(-dt * (s.jumping ? 44 : 14));
       const before = { x: s.x, y: s.y };
       s.x += (target.x - s.x) * follow;
       s.y += (target.y - s.y) * follow;
@@ -637,7 +650,17 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       let nextTier = s.tier;
       for (const [stop, t] of LEVEL_UP) if (reached(stop) || s.complete) nextTier = Math.max(nextTier, t);
       if (nextTier !== s.tier) {
-        if (nextTier > s.tier) announce(LEVEL_UP[nextTier - 1][2], now);
+        if (nextTier > s.tier) {
+          announce(LEVEL_UP[nextTier - 1][2], now);
+          if (!s.jumping) {
+            if (nextTier === 4) {
+              sfx.levelUp();
+              setSparkle((k) => k + 1);
+            } else {
+              sfx.pickup();
+            }
+          }
+        }
         s.tier = nextTier;
         setTier(nextTier);
       }
@@ -668,17 +691,19 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       }
       // In front of the fire: a line, then, by itself, he lights it, shelves the trophy and sits down.
       say("camp", reached("rest") && !s.campLit, now);
-      if (reached("rest") && !s.campStarted && s.mode === "path" && !reduced) playCamp();
+      if (reached("rest") && !s.campStarted && s.mode === "path" && !reduced && !s.jumping) playCamp();
       if (p("camp-light") >= 1 && !s.campLit) {
         s.campLit = true;
         fire?.setAttribute("data-lit", "");
         fire?.setAttribute("data-shelf-on", ""); // the shelf, now in the firelight
         say("lit", true, now);
+        sfx.campfire();
       }
       if (p("camp-shelf") >= 1 && !s.campShelved) {
         s.campShelved = true;
         document.querySelector("[data-shelf]")?.setAttribute("data-filled", "");
         say("shelved", true, now);
+        sfx.pickup();
       }
       if (reached("trophy")) s.trophyTaken = true;
       const collected = s.trophyTaken || s.campShelved;
@@ -690,7 +715,13 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         setTorchHead(torchHead);
       }
       if (onHead !== s.trophy) {
-        if (onHead && !s.trophy && !reached("rest")) announce("+ trophy", now);
+        if (onHead && !s.trophy && !reached("rest")) {
+          announce("+ trophy", now);
+          if (!s.jumping) {
+            sfx.levelUp();
+            setSparkle((k) => k + 1);
+          }
+        }
         s.trophy = onHead;
         setHasTrophy(onHead);
       }
@@ -728,6 +759,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         } else if (fought >= 1 && s.fightDone[m] === false) {
           s.hp = clamp(s.hp - KNIGHT_DAMAGE[m]); // won in one jump (e.g. dragging the scrollbar)
         }
+        if (fought >= 1 && !s.fightDone[m] && !s.jumping) sfx.bossDown();
         s.fightDone[m] = fought >= 1;
         const fightHp = s.fightStart[m];
         if (fightHp !== null) liveHp = clamp(fightHp - KNIGHT_DAMAGE[m] * fought);
@@ -744,7 +776,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
           (s.forward || (fought > 0 && fought < 1)); // never shown while walking back
         if (near !== boss.hasAttribute("data-appear")) {
           boss.toggleAttribute("data-appear", near);
-          if (near && !s.ambushed.has(m) && s.forward && fought <= 0) {
+          if (near && !s.ambushed.has(m) && s.forward && fought <= 0 && !s.jumping) {
             // A battle cry as it comes into view; then he walks up to it and it answers.
             if (!reduced) {
               s.speechAt = stop; // it stays up while he walks to the boss
@@ -777,7 +809,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       }
 
       // Once he has sat down by the fire he heals over time, wherever he goes from there.
-      if (s.healing && s.hp < 1) s.hp = Math.min(1, s.hp + dt * HEAL_RATE);
+      if (s.healing && s.hp < 1) s.hp = Math.min(1, s.hp + dt * (s.fastCamp ? FAST_HEAL_RATE : HEAL_RATE));
       const health = liveHp ?? s.hp;
 
       // The health bar appears with the first boss (when its "!" pops up) and stays across the
@@ -792,7 +824,10 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       // Fully healed: the story is complete (the health bar goes). From now on he just walks the road.
       if (!s.complete && s.healing && s.hp >= 1) {
         s.complete = true;
+        s.fastCamp = false;
         s.hp = 1;
+        sfx.heal();
+        setSparkle((k) => k + 1);
         if (!reduced) {
           s.speechAt = s.lastD;
           setSpeech({ text: "Fully healed. Quest complete!", key: now });
@@ -804,12 +839,13 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         s.healthShown = nextHealth;
         setHealth(nextHealth);
       }
+      updateHud({ pane: s.pane, tier: s.tier, hp: Math.round(health * 100) / 100, complete: s.complete });
 
       // Animation state.
       const walking = !reduced && now - s.lastMove < 140;
       let next: HeroFrame;
-      if (attacking && s.fightPhase === "knight") next = (["windup", "slash", "follow"] as const)[Math.floor(now / 100) % 3];
-      else if (walking) next = (["walk0", "walk1", "walk2", "walk3"] as const)[Math.floor(now / 130) % 4];
+      if (attacking && s.fightPhase === "knight" && !s.jumping) next = (["windup", "slash", "follow"] as const)[Math.floor(now / 100) % 3];
+      else if (walking || s.jumping) next = (["walk0", "walk1", "walk2", "walk3"] as const)[Math.floor(now / (s.jumping ? 55 : 130)) % 4];
       else if (atRest) next = Math.floor(now / 900) % 2 ? "sit1" : "sit0";
       else if (!reduced && now % 3400 < 140) next = "blink";
       else next = !reduced && Math.floor(now / 650) % 2 ? "idle1" : "idle0";
@@ -831,6 +867,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       el.toggleAttribute("data-boss-near", bossOnRoad);
       el.toggleAttribute("data-edge", !bossOnRoad && s.x > (container.current?.clientWidth ?? 0) - 170);
       el.toggleAttribute("data-edge-left", !bossOnRoad && s.x < 120);
+      el.toggleAttribute("data-lit-road", onRoad && !atRest);
 
       const inner = art.current;
       if (inner) {
@@ -886,7 +923,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
           if (s.pane >= s.panes.length) s.pane = 0;
           let best = s.pane;
           for (let i = 0; i < s.panes.length; i++) if (gap(i) < gap(best)) best = i;
-          if (best !== s.pane && gap(best) + 24 < gap(s.pane)) s.pane = best;
+          if (best !== s.pane && (s.jumping ? gap(best) < gap(s.pane) : gap(best) + 24 < gap(s.pane))) s.pane = best;
         }
         const q = s.panes[s.pane];
         const h = q.bottom - q.top;
@@ -900,7 +937,12 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
             if (Number.isNaN(s.preScroll)) s.preScroll = lo;
             s.preScroll = Math.min(hi, Math.max(lo, s.preScroll));
             top = s.preScroll;
-          } else top = Math.min(hi, Math.max(lo, s.y - vh * 0.55));
+          } else {
+            top = Math.min(hi, Math.max(lo, s.y - vh * 0.55));
+            // Keep the knight visibly on screen as he leaves a tall pane (e.g. LeetCode on phones).
+            if (s.y - top > vh * 0.78) top = s.y - vh * 0.78;
+            if (s.y - top < vh * 0.22) top = s.y - vh * 0.22;
+          }
         }
         const target = Math.min(s.maxScroll, Math.max(0, top + s.pageTop));
         // A critically damped spring: it starts gently, never overshoots, and is speed-capped.
@@ -909,9 +951,10 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
           s.cam = target;
           s.camV = 0;
         } else {
-          const omega = 5;
+          const omega = s.jumping ? 15 : 5;
+          const maxSpeed = s.jumping ? 14000 : CAMERA_MAX_SPEED;
           s.camV += (omega * omega * (target - s.cam) - 2 * omega * s.camV) * dt;
-          s.camV = Math.max(-CAMERA_MAX_SPEED, Math.min(CAMERA_MAX_SPEED, s.camV));
+          s.camV = Math.max(-maxSpeed, Math.min(maxSpeed, s.camV));
           s.cam += s.camV * dt;
           if (Math.abs(target - s.cam) < 0.5 && Math.abs(s.camV) < 5) {
             s.cam = target;
@@ -925,14 +968,38 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
 
     /* ----------------------------------------------------- gate input */
 
+    let lastBeat = -1;
     const setGate = (gate: Gate, value: number) => {
       const before = p(gate.id);
       const next = oneWay(gate) ? Math.max(before, clamp(value)) : clamp(value);
       progress.set(gate.id, next);
       if (gate.fight !== undefined && next !== before) {
         s.fightAt = performance.now();
+        const beat = Math.floor(next * 12);
         // Trade blows: mostly the knight, every third beat the boss strikes back.
-        s.fightPhase = Math.floor(next * 12) % 3 === 2 ? "boss" : "knight";
+        s.fightPhase = beat % 3 === 2 ? "boss" : "knight";
+        if (beat !== lastBeat && !s.jumping) {
+          lastBeat = beat;
+          if (s.fightPhase === "knight") {
+            sfx.slash();
+            const crit = beat % 4 === 0;
+            const dmg = crit ? `CRIT -${(gate.fight + 1) * 24}` : `-${(gate.fight + 1) * 12}`;
+            const popId = performance.now() + Math.random();
+            setDmgPop({ id: popId, text: dmg, crit });
+            window.setTimeout(() => setDmgPop((cur) => (cur?.id === popId ? null : cur)), 520);
+          } else {
+            sfx.hit();
+          }
+          // Subtle stepped micro-shake on the boss arena when trading blows with the dragon.
+          if (gate.fight === 2 && !reduced) {
+            const arena = document.querySelector<HTMLElement>(".boss-road");
+            if (arena) {
+              arena.classList.remove("arena-shake");
+              void arena.offsetWidth;
+              arena.classList.add("arena-shake");
+            }
+          }
+        }
       }
     };
 
@@ -1071,6 +1138,8 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       autoTarget = null;
       autoTargetD = null;
       s.locked = false;
+      s.jumping = false;
+      s.fastCamp = false;
       s.story = 0;
       s.pane = 0;
       s.preScroll = NaN;
@@ -1111,7 +1180,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     };
 
     /** Walks the story to a position at a steady pace (fights back are skipped over at once). */
-    const walkTo = (target: number, done?: () => void) => {
+    const walkTo = (target: number, done?: () => void, overridePace?: number) => {
       const token = ++autoplay;
       autoTarget = target;
       let at = storyNow();
@@ -1125,8 +1194,8 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         const { item, start } = itemAt(back ? at - 0.01 : at);
         if (back && item?.kind === "gate" && !replaysBackwards(item)) at = start; // these don't replay
         if (!back && item?.kind === "gate" && oneWay(item) && p(item.id) > 0) at = Math.min(target, Math.max(at, start + p(item.id) * item.length)); // resume (or skip, if done)
-        const slow = item?.kind === "gate" && !back && !s.complete ? CAMP_PACE[item.id] : undefined; // the camp, the first time through
-        const pace = slow ?? (item?.kind === "gate" ? (item.fight !== undefined ? PACE.fight : item.id === "zoom" ? PACE.zoom : PACE.walk) : PACE.walk);
+        const slow = !overridePace && item?.kind === "gate" && !back && !s.complete ? CAMP_PACE[item.id] : undefined; // the camp, the first time through
+        const pace = overridePace ?? slow ?? (item?.kind === "gate" ? (item.fight !== undefined ? PACE.fight : item.id === "zoom" ? PACE.zoom : PACE.walk) : PACE.walk);
         at = back ? Math.max(target, at - pace * dt) : Math.min(target, at + pace * dt);
         seek(at, back);
         s.lastInput = now;
@@ -1138,6 +1207,76 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         }
       };
       step();
+    };
+
+    /** Jump directly to a section (0..5), sprinting the knight along the road at high speed. */
+    journey.jumpTo = (section: number) => {
+      if (reduced) {
+        document.querySelectorAll<HTMLElement>(".frame")[section]?.scrollIntoView({ behavior: "auto" });
+        return;
+      }
+      const go = () => {
+        s.layoutOk = layout();
+        if (!s.track.length) return;
+        // Leave any open door cleanly before jumping.
+        ++s.doorAbort;
+        if (s.insideDoor) {
+          s.insideDoor.setOpen(null);
+          s.insideDoor.onExited();
+          s.insideDoor = null;
+        }
+        s.mode = "path";
+        s.dim = 1;
+        s.locked = false;
+        s.fastCamp = false;
+        setSpeech(null);
+
+        const stopBySection = [undefined, "stage1", "trophy", "hall", "fight0", "rest"] as const;
+        const stopName = stopBySection[section];
+        const total = s.track.reduce((sum, item) => sum + lengthOf(item), 0);
+        let target = 0;
+        if (section > 0) {
+          const d = stopName ? s.stops[stopName] : undefined;
+          target =
+            section >= 5 && s.complete
+              ? total
+              : d !== undefined
+              ? storyAt(d)
+              : section >= 5
+              ? total
+              : ZOOM_LENGTH;
+          if (!s.started) {
+            s.started = true;
+            window.dispatchEvent(new Event("journey-start"));
+          }
+        } else if (!s.started) {
+          s.preScroll = 0;
+          return;
+        }
+
+        const finish = () => {
+          s.jumping = false;
+          if (section === 5 && !s.complete) playCamp(true);
+        };
+        const dist = Math.abs(target - storyNow());
+        if (dist < 1) {
+          finish();
+          return;
+        }
+        const fastPace = Math.max(8000, dist / 0.35);
+        s.jumping = true;
+        autoTargetD = null;
+        walkTo(target, finish, fastPace);
+      };
+
+      if (!s.layoutOk) s.layoutOk = layout();
+      if (!s.track.length) {
+        // Start screen still booting: finish revealing it so road anchors mount, then jump.
+        window.dispatchEvent(new Event("journey-start"));
+        requestAnimationFrame(() => requestAnimationFrame(go));
+        return;
+      }
+      go();
     };
 
     journey.keyStep = (dir) => {
@@ -1171,18 +1310,27 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     };
 
     /** At the campfire, once: the page holds while he lights the fire and shelves the trophy
-        (each with its line), then he sits down and starts healing, and input is free again. */
-    playCamp = () => {
+        (each with its line), then he sits down and starts healing, and input is free again.
+        When reached via the hamburger menu (`fast = true`), the whole campfire sequence runs
+        rapidly so he shelves the trophy, sits down, and restores full health right away. */
+    playCamp = (fast = false) => {
       const rest = s.stops.rest;
       if (rest === undefined) return;
       s.campStarted = true;
+      s.fastCamp = fast;
       s.locked = true;
       const front = storyAt(rest);
-      walkTo(front + 2 * CAMP_STEP + 1, () => {
-        s.healing = true;
-        s.locked = false;
-        walkTo(front + 2 * CAMP_STEP + REST_LENGTH);
-      });
+      const stepPace = fast ? 1200 : undefined;
+      const restPace = fast ? 2400 : undefined;
+      walkTo(
+        front + 2 * CAMP_STEP + 1,
+        () => {
+          s.healing = true;
+          s.locked = false;
+          walkTo(front + 2 * CAMP_STEP + REST_LENGTH, undefined, restPace);
+        },
+        stepPace
+      );
     };
 
     /** A boss has just come into view ahead: he walks up to it (input held), then it speaks. */
@@ -1278,6 +1426,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       } else if (!(await tween({ x: s.doorPos.x, y: floorY() }, 300, token))) return; // onto the hall floor
       if (!(await tween({ x: doorX, y: floorY() }, 320, token))) return;
       setOpen(index);
+      sfx.door();
       await sleep(reduced ? 0 : 220);
       if (!(await tween({ x: doorX, y: doorY }, 160, token))) return;
       if (!(await fade(0, token))) return;
@@ -1306,9 +1455,10 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
 
     const onWheel = (event: WheelEvent) => {
       if (reduced) return;
+      if (event.target instanceof Element && event.target.closest("[data-nav-menu]")) return;
       event.preventDefault();
       if (!s.started) return void (s.preScroll += normalise(event)); // (a start screen taller than the window)
-      if (s.locked || s.mode === "door") return;
+      if (s.locked || s.jumping || s.mode === "door") return;
       if (s.mode === "inside") return void exitDoor();
       scrollWalk(normalise(event));
     };
@@ -1318,22 +1468,49 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       touchY = event.touches[0]?.clientY ?? 0;
     };
     const onTouchMove = (event: TouchEvent) => {
+      if (event.target instanceof Element && event.target.closest("[data-nav-menu]")) return;
       const yNow = event.touches[0]?.clientY ?? 0;
       const delta = touchY - yNow;
       touchY = yNow;
       if (reduced) return;
       event.preventDefault();
       if (!s.started) return void (s.preScroll += delta);
-      if (s.locked || s.mode === "door") return;
+      if (s.locked || s.jumping || s.mode === "door") return;
       if (s.mode === "inside") return void exitDoor();
       scrollWalk(delta * 1.5);
     };
 
+    // Konami code easter egg: ↑ ↑ ↓ ↓ ← → ← → b a → Verified Hero golden aura!
+    const KONAMI = ["ArrowUp", "ArrowUp", "ArrowDown", "ArrowDown", "ArrowLeft", "ArrowRight", "ArrowLeft", "ArrowRight", "b", "a"];
+    let konamiIdx = 0;
+
     // Capture phase: runs before the section-jump keys (which handle ↓ / ↑ gates themselves).
     const onKey = (event: KeyboardEvent) => {
+      if (getHud().terminalOpen) return;
+      const k = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      if (k === KONAMI[konamiIdx]) {
+        konamiIdx++;
+        if (konamiIdx === KONAMI.length) {
+          konamiIdx = 0;
+          const nextGod = !getHud().godMode;
+          updateHud({ godMode: nextGod });
+          sfx.konami();
+          setSparkle((n) => n + 1);
+          setSpeech({
+            text: nextGod ? "sudo chmod +x /dev/godmode!" : "godmode disabled.",
+            key: performance.now(),
+            kind: "gain",
+          });
+          window.clearTimeout(s.speechTimer);
+          s.speechTimer = window.setTimeout(() => setSpeech(null), 2800);
+        }
+      } else {
+        konamiIdx = k === KONAMI[0] ? 1 : 0;
+      }
+
       if (!SCROLL_KEYS.has(event.key)) return;
       if (reduced) return;
-      if ((event.target as HTMLElement | null)?.closest("button, a, input, textarea") && (event.key === " " || event.key === "Enter")) return;
+      if (event.target instanceof Element && event.target.closest("button, a, input, textarea") && (event.key === " " || event.key === "Enter")) return;
       if (!s.started) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -1356,6 +1533,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     journey.sendPigeon = () => {
       if (reduced) return;
       const id = ++pigeonId;
+      sfx.pigeon();
       setPigeons((list) => [...list, { id, x: s.x, y: s.y - s.size * 0.8 }]);
       setSpeech({ text: "Pigeon away!", key: performance.now() });
       window.clearTimeout(s.speechTimer);
@@ -1381,6 +1559,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       journey.keyStep = null;
       journey.restart = null;
       journey.start = null;
+      journey.jumpTo = null;
       journey.clampScroll = null;
       window.removeEventListener("resize", onResize);
       window.removeEventListener("wheel", onWheel);
@@ -1405,8 +1584,29 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       <div
         ref={sprite}
         aria-hidden
-        className={`hero-sprite pointer-events-none absolute left-0 top-0 z-40 ${visible ? "spawn" : "invisible"}`}
+        className={`hero-sprite pointer-events-none absolute left-0 top-0 z-40 ${visible ? "spawn" : "invisible"} ${godMode ? "god-mode" : ""}`}
       >
+        <span className="torch-aura" aria-hidden />
+        {sparkle > 0 && (
+          <div key={sparkle} className="sparkle-burst" aria-hidden>
+            <span className="sp sp-1" />
+            <span className="sp sp-2" />
+            <span className="sp sp-3" />
+            <span className="sp sp-4" />
+            <span className="sp sp-5" />
+            <span className="sp sp-6" />
+          </div>
+        )}
+        {dmgPop && (
+          <div
+            key={dmgPop.id}
+            className={`dmg-pop label pointer-events-none absolute left-[115%] top-[12%] whitespace-nowrap ${
+              dmgPop.crit ? "text-pico-yellow" : "text-fg"
+            }`}
+          >
+            {dmgPop.text}
+          </div>
+        )}
         <div className="absolute bottom-[92%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-0.5">
           {health !== null && (
             <div className="health-pop h-[9px] w-12 border border-fg bg-bg p-px sm:h-[11px] sm:w-16">

@@ -19,6 +19,7 @@ export interface Entry {
   note?: string;
   href?: string;
   linkLabel?: string;
+  tags?: string[];
 }
 
 export const work: Entry[] = [
@@ -62,6 +63,7 @@ export const projects: Entry[] = [
     period: "2022",
     title: "Cube Ninja",
     note: "A solve timer and algorithm trainer for speedcubers.",
+    tags: ["Algorithms", "Timer", "Speedcubing"],
   },
   {
     period: "2021",
@@ -69,6 +71,7 @@ export const projects: Entry[] = [
     note: "A pointer-generator seq2seq model that condenses Amazon product reviews into a few sentences, with sentiment.",
     href: "https://github.com/arihantb/abstractive-review-summarization",
     linkLabel: "code",
+    tags: ["Python", "PyTorch", "Seq2Seq", "NLP"],
   },
   {
     period: "2020",
@@ -76,11 +79,13 @@ export const projects: Entry[] = [
     note: "An orienteering game in Unity; how players navigate feeds an ensemble classifier for early detection.",
     href: "https://github.com/arihantb/alzheimers-disease-detection",
     linkLabel: "code",
+    tags: ["Unity", "C#", "Ensemble ML"],
   },
   {
     period: "2020",
     title: "Voice prescription",
     note: "Speech-to-text with MFCC features and DTW that drafts a prescription from a doctor's dictation.",
+    tags: ["Audio DSP", "MFCC", "DTW"],
   },
   {
     period: "2019",
@@ -88,5 +93,6 @@ export const projects: Entry[] = [
     note: "Arduino sensors and an ARIMA forecast for the neighbourhood, served from EC2.",
     href: "https://github.com/arihantb/weather-monitoring-station",
     linkLabel: "code",
+    tags: ["Arduino", "ARIMA", "AWS EC2"],
   },
 ];

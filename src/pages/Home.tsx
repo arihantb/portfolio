@@ -11,11 +11,14 @@ import { journey, Journey } from "../components/Journey";
 import { LeetCodeGrid } from "../components/LeetCodeGrid";
 import { PixelArt } from "../components/PixelArt";
 import { Starfield } from "../components/Starfield";
+import { StatusBar } from "../components/StatusBar";
+import { Terminal } from "../components/Terminal";
 import { Typewriter } from "../components/Typewriter";
 import { email, links, projects, resumeUrl, work, writing } from "../content";
-import summary from "../data/leetcode-summary.json";
+import { ICSE_BIBTEX, NAV_SECTIONS, toggleTerminal } from "../lib/hud";
 import { useSectionKeys } from "../lib/keyboard";
 import { useScrollScene } from "../lib/scroll";
+import { sfx } from "../lib/sfx";
 import {
   armourItem,
   brain,
@@ -98,7 +101,7 @@ const sideQuests: [string, string][] = [
 const SideQuests = ({ className = "" }: { className?: string }) => (
   <div className={className}>
     <p className="boot label text-dim" style={boot(10)}>
-      side quests
+      <span className="mr-2 text-pico-green">$</span>cat ~/side_quests.log
     </p>
     {/* Phones: flowing like a sentence; wider screens: a wrapped row of items. */}
     <ul className="mt-2 text-[11px] leading-relaxed sm:flex sm:flex-wrap sm:gap-x-5 sm:gap-y-1 sm:text-[12px] sm:leading-normal md:text-[13px]">
@@ -122,8 +125,17 @@ const About = () => {
   const [started, setStarted] = useState(false);
   useEffect(() => {
     const reset = () => setStarted(false);
+    const onStart = () => {
+      setPrompted(true);
+      setNamed(true);
+      setStarted(true);
+    };
     window.addEventListener("journey-restart", reset);
-    return () => window.removeEventListener("journey-restart", reset);
+    window.addEventListener("journey-start", onStart);
+    return () => {
+      window.removeEventListener("journey-restart", reset);
+      window.removeEventListener("journey-start", onStart);
+    };
   }, []);
 
   // Everything here fits one screen, from phones up: type and spacing shrink with the window.
@@ -142,7 +154,7 @@ const About = () => {
       if (!p || !frame || !dl || !quests || !button) return;
       const floor = parseFloat(getComputedStyle(quests).fontSize) + 0.5;
       const ceiling = parseFloat(getComputedStyle(dl).fontSize) - 0.5;
-      const room = window.innerHeight - 40; // the start screen's own height (see its min-height)
+      const room = window.innerHeight - (window.innerWidth >= 640 ? 40 : 24); // the start screen's own height (see its min-height)
       const fits = (size: number) => {
         p.style.fontSize = `${size}px`;
         const spare = button.offsetTop - (quests.offsetTop + quests.offsetHeight);
@@ -167,14 +179,14 @@ const About = () => {
     };
   }, [named]);
 
-  const gap = "mt-[clamp(6px,1.8vh,28px)]";
-  const sectionGap = "mt-[clamp(14px,3.2vh,44px)]"; // between the stats, the bio and the side quests
+  const gap = "mt-[clamp(6px,1.5vh,22px)]";
+  const sectionGap = "mt-[clamp(10px,2.5vh,34px)]"; // between the stats, the bio and the side quests
   return (
     <Frame
       title="~/arihant"
       as="main"
       color={PICO.green}
-      className="whoami flex min-h-[calc(100svh-40px)] flex-col"
+      className="whoami flex min-h-[calc(100svh-24px)] flex-col sm:min-h-[calc(100svh-40px)]"
     >
       <div data-fade className="flex flex-1 flex-col">
         <p className="label text-dim">
@@ -190,7 +202,7 @@ const About = () => {
 
         {prompted && (
           <h1
-            className="pixel-wipe mt-[clamp(6px,1.4vh,20px)] font-pixel text-[clamp(0.9rem,min(4.6vw,3.9vh),2.25rem)] leading-[1.35]"
+            className="pixel-wipe mt-[clamp(6px,1.2vh,18px)] font-pixel text-[clamp(0.9rem,min(4.6vw,3.9vh),2.25rem)] leading-[1.35]"
             onAnimationEnd={() => setNamed(true)}
           >
             Arihant Bedagkar
@@ -199,11 +211,11 @@ const About = () => {
 
         {named && (
           <div
-            className={`${gap} grid grid-cols-[auto_1fr] items-start gap-x-4 pl-[48px] sm:items-stretch sm:gap-x-12 sm:pl-0`}
+            className={`${gap} grid grid-cols-[auto_1fr] items-start gap-x-3 sm:items-stretch sm:gap-x-10`}
           >
-            {/* The adventurer (components/Journey) starts here; the road leaves the box sideways. */}
+            {/* The adventurer (components/Journey) starts here; the road begins right below the box. */}
             <div
-              className="boot relative flex flex-col items-center justify-center gap-2 border-2 border-faint p-2 sm:gap-3 sm:p-4"
+              className="boot relative flex flex-col items-center justify-center gap-1.5 border-2 border-faint p-2 sm:gap-3 sm:p-4"
               style={boot(0)}
             >
               <div
@@ -216,7 +228,7 @@ const About = () => {
               <span
                 data-road="15"
                 data-stop="roadStart"
-                className="absolute -left-[24px] top-[calc(100%+56px)] h-0 w-0 sm:left-[36px] sm:top-[calc(100%+80px)]"
+                className="absolute left-[22px] top-[calc(100%+44px)] h-0 w-0 sm:left-[34px] sm:top-[calc(100%+72px)]"
               />
             </div>
 
@@ -224,7 +236,7 @@ const About = () => {
               {stats.map(([key, value], i) => (
                 <div key={key} className="contents">
                   <dt
-                    className="boot mt-1.5 text-pico-lavender first:mt-0 sm:mt-0"
+                    className="boot mt-1 text-pico-lavender first:mt-0 sm:mt-0"
                     style={boot(i + 1)}
                   >
                     {key}
@@ -247,7 +259,7 @@ const About = () => {
             {/* Typed out; the full text sits invisibly underneath so nothing moves while it types. */}
             <p
               ref={bio}
-              className="boot relative max-w-4xl text-[13px] leading-normal text-fg/80 sm:text-[clamp(14px,min(1.95vh,1.45vw),18px)] lg:leading-relaxed"
+              className="boot relative text-[13px] leading-normal text-fg/80 sm:text-[clamp(14px,min(1.95vh,1.45vw),18px)] lg:leading-relaxed"
               style={boot(8)}
             >
               <span className="invisible" aria-hidden>
@@ -279,7 +291,7 @@ const About = () => {
             className={`boot btn btn-start ${gap} mt-auto self-center`}
             style={{ ...boot(18), "--c": PICO.green } as CSSProperties}
           >
-            {started ? "quest started" : "▶ start quest"}
+            {started ? "./start_quest [running]" : "▶ ./start_quest"}
           </button>
         )}
       </div>
@@ -287,7 +299,7 @@ const About = () => {
       {named && (
         <span
           data-road="20"
-          className="absolute bottom-[28px] left-[calc(1.25rem+24px)] h-0 w-0 sm:left-[calc(2.5rem+36px)]"
+          className="absolute bottom-[28px] left-[calc(0.75rem+24px)] h-0 w-0 sm:left-[calc(2rem+36px)]"
         />
       )}
     </Frame>
@@ -311,7 +323,10 @@ const Quest = () => {
 
   return (
     <div className="quest relative pl-[48px] sm:pl-[72px]">
-      <ol className="space-y-10">
+      <p className="step label mb-4 text-dim sm:mb-5">
+        <span className="mr-2 text-pico-green">$</span>history --quest
+      </p>
+      <ol className="space-y-6 sm:space-y-8">
         {stages.map((stage, i) => (
           <li key={stage.title} className="step relative">
             {/* The checkpoint is a fixed point on the road; the item lies on it (and its pick-up
@@ -336,14 +351,14 @@ const Quest = () => {
             >
               stage {i + 1} · {stage.period}
             </p>
-            <p className="mt-2">
+            <p className="mt-1.5 sm:mt-2">
               {stage.title}
               {stage.place && (
                 <span className="text-dim"> @ {stage.place}</span>
               )}
             </p>
             {stage.note && (
-              <p className="mt-1 max-w-2xl text-[0.9rem] leading-relaxed text-dim">
+              <p className="mt-1 text-[0.9rem] leading-relaxed text-dim">
                 {stage.note}
               </p>
             )}
@@ -361,6 +376,15 @@ const lanePad = "pl-[48px] sm:pl-[72px]";
 
 const Achievement = () => {
   const paper = writing[0];
+  const [copied, setCopied] = useState(false);
+
+  const copyBibtex = () => {
+    sfx.click();
+    navigator.clipboard?.writeText(ICSE_BIBTEX).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
   return (
     <div className={`relative ${lanePad}`}>
       {/* The trophy stands on the road, in the lane. */}
@@ -376,17 +400,30 @@ const Achievement = () => {
           label="Trophy"
         />
       </div>
-      <div className="step pop border-2 border-pico-yellow p-5 sm:p-6">
-        <p className="label text-pico-yellow">
+      <div className="step pop border-2 border-pico-yellow p-4 sm:p-6">
+        <p className="label text-dim">
+          <span className="mr-2 text-pico-yellow">$</span>cat ~/writing/icse25.log
+        </p>
+        <p className="label mt-2 text-pico-yellow">
           achievement unlocked · {paper.period}
         </p>
         <p className="mt-3">{paper.title}</p>
         <p className="mt-1 text-dim">{paper.place}</p>
-        {paper.href && (
-          <External href={paper.href} className="btn mt-5">
-            read the paper ↗
-          </External>
-        )}
+        <div className="mt-5 flex flex-wrap gap-3 sm:gap-4">
+          {paper.href && (
+            <External href={paper.href} className="btn">
+              read the paper ↗
+            </External>
+          )}
+          <button
+            type="button"
+            onClick={copyBibtex}
+            className="btn"
+            style={{ "--c": PICO.lavender } as CSSProperties}
+          >
+            {copied ? "copied bibtex ✓" : "copy bibtex"}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -507,9 +544,11 @@ const Doors = () => {
 
   return (
     <div className={lanePad}>
-      <p className="step label text-dim">five doors. pick one.</p>
+      <p className="step label text-dim">
+        <span className="mr-2 text-pico-pink">$</span>ls ~/projects <span className="text-faint"># five doors. pick one.</span>
+      </p>
 
-      <div className="step hall relative mt-8">
+      <div className="step hall relative mt-5 sm:mt-7">
         {/* The castle wall: arched doorways with flambeaux between them, standing on the road. */}
         <div className="castle-wall flex items-end justify-between px-2 pt-6 sm:px-6 sm:pt-8">
           {projects.map((p, i) => {
@@ -573,19 +612,32 @@ const Doors = () => {
       </div>
 
       <div
-        className="step mt-8 min-h-[9rem] border-2 p-5"
+        className="step mt-5 min-h-[7.5rem] border-2 p-4 sm:mt-7 sm:min-h-[8.5rem] sm:p-5"
         style={{ borderColor: style?.color ?? "#1f1f1f" }}
         aria-live="polite"
       >
         {project && style ? (
           <div className="room-in">
             <p className="label" style={{ color: style.color }}>
-              &gt; entered: {style.short} · {project.period}
+              $ cd ~/projects/{style.short} · {project.period}
             </p>
-            <p className="mt-3">{project.title}</p>
-            <p className="mt-1 max-w-2xl text-[0.9rem] leading-relaxed text-dim">
+            <p className="mt-2 sm:mt-3">{project.title}</p>
+            <p className="mt-1 text-[0.9rem] leading-relaxed text-dim">
               {project.note}
             </p>
+            {project.tags && project.tags.length > 0 && (
+              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Technologies">
+                {project.tags.map((tag) => (
+                  <li
+                    key={tag}
+                    className="label border border-ghost px-2 py-0.5 text-dim"
+                    style={{ borderColor: `${style.color}55` }}
+                  >
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            )}
             {project.href && (
               <External href={project.href} className="btn mt-5">
                 view code ↗
@@ -608,11 +660,14 @@ const Doors = () => {
 const Contact = () => {
   const send = () => journey.sendPigeon?.();
   return (
-    <div className="grid gap-10 pr-[48px] sm:grid-cols-[1fr_auto] sm:items-end sm:pr-[72px]">
-      <div>
+    <div className="grid grid-cols-1 gap-6 pr-[48px] sm:grid-cols-[1fr_auto] sm:items-end sm:gap-10 sm:pr-[72px]">
+      <div className="min-w-0">
+        <p className="step label mb-3 text-dim">
+          <span className="mr-2 text-pico-orange">$</span>sync && ./rest --campfire
+        </p>
         <p className="step">
           Email is the best way to reach me:{" "}
-          <a href={`mailto:${email}`} onClick={send} className="link">
+          <a href={`mailto:${email}`} onClick={send} className="link text-[0.8rem] [overflow-wrap:anywhere] sm:text-base">
             {email}
           </a>
         </p>
@@ -620,7 +675,7 @@ const Contact = () => {
           If you're hiring for AI/ML research or engineering, I'd be glad to
           hear from you.
         </p>
-        <div className="step mt-8 flex flex-wrap gap-4">
+        <div className="step mt-5 flex flex-wrap gap-3 sm:mt-7 sm:gap-4">
           <a
             href={`mailto:${email}`}
             onClick={send}
@@ -670,6 +725,10 @@ const Contact = () => {
           <span className="spark" aria-hidden />
           <span className="spark spark-2" aria-hidden />
           <span className="spark spark-3" aria-hidden />
+          <span className="firefly ff-1" aria-hidden />
+          <span className="firefly ff-2" aria-hidden />
+          <span className="firefly ff-3" aria-hidden />
+          <span className="firefly ff-4" aria-hidden />
           <PixelArt
             sprite={campfireUnlit}
             scale={1}
@@ -714,6 +773,124 @@ const Contact = () => {
   );
 };
 
+/* ------------------------------------------------------------------- nav */
+
+/** Top-right pixel hamburger menu for fast section jumping. */
+const NavMenu = () => {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const jump = (index: number) => {
+    sfx.click();
+    setOpen(false);
+    journey.jumpTo?.(index);
+  };
+
+  return (
+    <div
+      ref={menuRef}
+      data-nav-menu
+      className="fixed right-3 top-3 z-50 flex flex-col items-end sm:right-5 sm:top-5"
+    >
+      <button
+        type="button"
+        onClick={() => {
+          sfx.click();
+          setOpen((v) => !v);
+        }}
+        aria-label={open ? "Close section menu" : "Open section menu"}
+        aria-expanded={open}
+        aria-controls="section-jump-menu"
+        className="flex h-9 w-9 items-center justify-center border-2 border-fg bg-bg text-fg shadow-[4px_4px_0_#00e436] hover:bg-fg hover:text-bg active:translate-x-0.5 active:translate-y-0.5 active:shadow-none sm:h-10 sm:w-10"
+      >
+        {open ? (
+          <svg width="14" height="14" viewBox="0 0 14 14" shapeRendering="crispEdges" aria-hidden>
+            <path d="M1 1h2v2H1zM3 3h2v2H3zM5 5h4v4H5zM9 3h2v2H9zM11 1h2v2h-2zM3 9h2v2H3zM1 11h2v2H1zM9 9h2v2H9zM11 11h2v2h-2z" fill="currentColor" />
+          </svg>
+        ) : (
+          <svg width="16" height="12" viewBox="0 0 16 12" shapeRendering="crispEdges" aria-hidden>
+            <rect x="0" y="0" width="16" height="2" fill="currentColor" />
+            <rect x="0" y="5" width="16" height="2" fill="currentColor" />
+            <rect x="0" y="10" width="16" height="2" fill="currentColor" />
+          </svg>
+        )}
+      </button>
+
+      {open && (
+        <nav
+          id="section-jump-menu"
+          aria-label="Jump to section"
+          className="mt-2 min-w-[12rem] border-2 border-fg bg-bg p-1.5 shadow-[4px_4px_0_#000]"
+        >
+          <p className="label border-b border-ghost px-2 pb-1.5 pt-1 text-faint">
+            <span className="mr-1.5 text-pico-green">$</span>cd
+          </p>
+          <ul className="mt-1 flex flex-col gap-0.5">
+            {NAV_SECTIONS.map((sec) => (
+              <li key={sec.label}>
+                <button
+                  type="button"
+                  onClick={() => jump(sec.index)}
+                  className="label flex w-full items-center gap-2.5 px-2 py-2 text-left text-dim hover:bg-fg hover:text-bg"
+                >
+                  <span
+                    aria-hidden
+                    className="inline-block h-2 w-2 shrink-0"
+                    style={{ background: sec.color }}
+                  />
+                  <span>{sec.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-1 space-y-0.5 border-t border-ghost pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                setOpen(false);
+                toggleTerminal();
+              }}
+              className="label flex w-full items-center gap-2.5 px-2 py-2 text-left text-dim hover:bg-fg hover:text-bg"
+            >
+              <span aria-hidden className="text-pico-green">&gt;_</span>
+              <span>open shell</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.click();
+                setOpen(false);
+                journey.restart?.();
+              }}
+              className="label flex w-full items-center gap-2.5 px-2 py-2 text-left text-faint hover:bg-fg hover:text-bg"
+            >
+              <span aria-hidden className="text-pico-orange">$</span>
+              <span>./restart.sh</span>
+            </button>
+          </div>
+        </nav>
+      )}
+    </div>
+  );
+};
+
 /* --------------------------------------------------------------------- page */
 
 export const Home = () => {
@@ -722,35 +899,38 @@ export const Home = () => {
   useSectionKeys();
 
   return (
-    <div id="top" ref={root} className="relative mx-auto max-w-4xl px-5 py-5">
+    <div id="top" ref={root} className="relative mx-auto max-w-5xl overflow-x-clip px-2.5 py-3 sm:px-5 sm:py-5">
       <Starfield />
+      <NavMenu />
+      <Terminal />
+      <StatusBar />
       <Journey container={root} />
       <About />
 
-      <div className="mt-28 space-y-28 pb-8">
-        <Frame title="quest log" id="work" color={PICO.green}>
+      <div className="mt-10 space-y-10 pb-6 sm:mt-20 sm:space-y-20 sm:pb-8">
+        <Frame title="~/quest_log" id="work" color={PICO.green}>
           <Quest />
         </Frame>
 
-        <Frame title="writing" color={PICO.yellow}>
+        <Frame title="~/writing" color={PICO.yellow}>
           <Achievement />
         </Frame>
 
-        <Frame title="projects" color={PICO.pink}>
+        <Frame title="~/projects" color={PICO.pink}>
           <Doors />
         </Frame>
 
-        <Frame title="leetcode" color={PICO.blue}>
+        <Frame title="~/leetcode" color={PICO.blue}>
           <LeetCodeGrid />
         </Frame>
 
-        <Frame title="save point" id="contact" color={PICO.orange}>
+        <Frame title="~/save_point" id="contact" color={PICO.orange}>
           <Contact />
         </Frame>
       </div>
 
       <footer className="label flex flex-wrap justify-between gap-4 py-10 text-faint">
-        <span>© {new Date().getFullYear()} arihant bedagkar</span>
+        <span>arihant@portfolio:~$ © {new Date().getFullYear()} arihant bedagkar</span>
         {/* Keyboard prompt: not shown on touch screens. */}
         <a
           href="#top"
@@ -761,7 +941,7 @@ export const Home = () => {
           }}
           className="hover:text-fg [@media(pointer:coarse)]:hidden"
         >
-          <span className="blink">press R to restart</span>
+          <span className="blink">press R to reboot</span>
         </a>
       </footer>
     </div>

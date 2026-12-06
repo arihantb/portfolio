@@ -23,7 +23,7 @@ export const useSectionKeys = () => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && !restartKey) return;
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.shiftKey && !restartKey) return;
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable='true']")) return;
 
       // "press R to restart"
