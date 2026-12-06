@@ -82,7 +82,7 @@ const aboutMe =
   "My work is about making AI systems verifiably safe, fair and transparent. " +
   "I build AI that writes code, and pair it with formal checks for robustness and fairness, so there are mathematical guarantees where the stakes are high. " +
   "I've built decision-support systems for banks, for things like loan approvals, where accountability matters most. " +
-  "Above all, I believe people deserve clarity: they should always know exactly what an AI system is doing and that is exactly what I strive to build.";
+  "Above all, I believe people deserve clarity: they should always know exactly what an AI system is doing and that is what I strive to build.";
 
 /** Off the clock. */
 const sideQuests: [string, string][] = [
@@ -91,7 +91,7 @@ const sideQuests: [string, string][] = [
   ["nature photography & videography", PICO.blue],
   ["sci-fi, horror & anime", PICO.red],
   ["phonk to 90s classics music", PICO.pink],
-  ["puzzles (rubicks)", PICO.lavender],
+  ["puzzles (Rubik's cube)", PICO.lavender],
   ["cooking · drawing · piano", PICO.yellow],
   ["Linux paglu", PICO.green],
   ["Lego-er", PICO.orange],

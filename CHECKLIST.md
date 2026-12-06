@@ -15,7 +15,7 @@ Work through these one at a time. Tick a box (`[x]`) when the item is done and v
 - [ ] **2.2 Missing project links.** Add links (or a demo/screenshot) for Cube Ninja and Voice prescription.
 - [ ] **2.3 Data Mapping Co-Pilot room.** Its own door/room with a diagram, the ~40% result and the ICSE SEIP paper.
 - [ ] **2.4 Current research room.** The PhD work on explainable tree ensembles.
-- [ ] **2.5 Copy fixes.** "puzzles (rubicks)" → "Rubik's cube"; the last bio sentence uses "exactly" twice; decide whether to keep "Linux paglu".
+- [x] **2.5 Copy fixes.** "puzzles (rubicks)" → "Rubik's cube"; dropped the repeated "exactly" in the bio. (Still open: keep "Linux paglu"?)
 
 ## 3. Technical craft
 
@@ -44,7 +44,7 @@ Work through these one at a time. Tick a box (`[x]`) when the item is done and v
 
 ## 5. Launch
 
-- [ ] **5.1 Commit the current work** (about 18 modified or untracked files).
+- [x] **5.1 Commit the current work** (about 18 modified or untracked files).
 - [ ] **5.2 Short custom domain.**
 - [ ] **5.3 Submit** to Awwwards, CSSDA and One Page Love.
 - [ ] **5.4 Share** on Hacker News ("Show HN") and r/webdev, with the showcase GIF.
