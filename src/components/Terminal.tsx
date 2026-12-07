@@ -1,8 +1,8 @@
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { email, links, projects, resumeUrl } from "../content";
-import summary from "../data/leetcode-summary.json";
 import { hero } from "../lib/hero";
 import { getHud, ICSE_BIBTEX, NAV_SECTIONS, setCrt, setTerminalOpen, subscribeHud, TIER_NAMES } from "../lib/hud";
+import { refreshLiveLeetCode, useLeetCodeSummary } from "../lib/leetcode";
 import { isSfxEnabled, setSfxEnabled, sfx } from "../lib/sfx";
 import { journey } from "./Journey";
 import { PixelArt } from "./PixelArt";
@@ -27,6 +27,7 @@ const COMMANDS = [
   "open leetcode",
   "open patterns",
   "pigeon",
+  "sync",
   "sfx on",
   "sfx off",
   "crt on",
@@ -64,6 +65,7 @@ let lineSeq = 1;
 
 /** Interactive retro Linux shell overlay (opened via `/`, `Ctrl+K`, or the HUD `[>_]` button). */
 export const Terminal = () => {
+  const summary = useLeetCodeSummary();
   const [open, setOpen] = useState(getHud().terminalOpen);
   const [input, setInput] = useState("");
   const [history, setHistory] = useState<string[]>([]);
@@ -150,6 +152,7 @@ export const Terminal = () => {
         { kind: "out", text: "  cat icse25.bib      print ICSE 2025 BibTeX citation" },
         { kind: "out", text: "  open <target>       resume | github | linkedin | leetcode | patterns" },
         { kind: "out", text: "  pigeon              launch a carrier pigeon" },
+        { kind: "out", text: "  sync                fetch live LeetCode stats & newly solved problems" },
         { kind: "out", text: "  sfx on|off          toggle synthesized 8-bit sound effects" },
         { kind: "out", text: "  crt on|off          toggle retro CRT scanline mode" },
         { kind: "out", text: "  restart / clear     restart quest or clear terminal" }
@@ -214,6 +217,22 @@ export const Terminal = () => {
     } else if (cmd === "pigeon") {
       journey.sendPigeon?.();
       out.push({ kind: "accent", text: "carrier pigeon dispatched!" });
+    } else if (cmd === "sync") {
+      push([...out, { kind: "out", text: "fetching live LeetCode stats…" }]);
+      refreshLiveLeetCode(true).then((fresh) => {
+        if (fresh) {
+          sfx.pickup();
+          push([
+            {
+              kind: "accent",
+              text: `synced live: ${fresh.solved.toLocaleString()} solved (E:${fresh.easy.solved} M:${fresh.medium.solved} H:${fresh.hard.solved}) · rank #${fresh.ranking.toLocaleString()}`,
+            },
+          ]);
+        } else {
+          push([{ kind: "error", text: "live sync unavailable right now (keeping static snapshot)." }]);
+        }
+      });
+      return;
     } else if (cmd === "sfx" || cmd === "sound") {
       const next = argLower === "on" ? true : argLower === "off" ? false : !isSfxEnabled();
       setSfxEnabled(next);

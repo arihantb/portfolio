@@ -12,6 +12,29 @@ export const links = {
   leetcode: "https://leetcode.com/arihantb",
 };
 
+/**
+ * The room behind a project's door: every part is optional, and the room shows what is there.
+ *
+ *   story: {
+ *     problem: "Who had what problem, and why it mattered.",
+ *     approach: "What you built, and the decisions that made it work.",
+ *     result: "What came of it: numbers, users, what you learned.",
+ *     media: { src: "/projects/cube-ninja.gif", alt: "The timer mid-solve, with split times" },
+ *     links: [{ label: "live demo", href: "https://…" }],
+ *   },
+ *
+ * Media lives in public/ (so "/projects/x.gif" is public/projects/x.gif): an image (png, gif,
+ * webp…) or a short clip (mp4, webm), which plays muted on a loop. Keep clips small.
+ */
+export interface CaseStudy {
+  problem?: string;
+  approach?: string;
+  result?: string;
+  media?: { src: string; alt: string };
+  /** Links besides `href` (the code): a demo, a write-up, a video. */
+  links?: { label: string; href: string }[];
+}
+
 export interface Entry {
   period: string;
   title: string;
@@ -20,6 +43,8 @@ export interface Entry {
   href?: string;
   linkLabel?: string;
   tags?: string[];
+  /** Projects only: the room behind the door. */
+  story?: CaseStudy;
 }
 
 export const work: Entry[] = [

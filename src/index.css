@@ -976,6 +976,66 @@
 	}
 }
 
+/* ------------------------------------------------------- progress rail */
+
+/* The home page hides the window's scrollbar: the rail takes its place (see pages/Home). */
+html.hide-scrollbar {
+	scrollbar-width: none;
+}
+
+html.hide-scrollbar::-webkit-scrollbar {
+	display: none;
+}
+
+/* Down the right edge (components/ProgressRail): a node per section, in that section's colour. */
+.rail-node {
+	display: grid;
+	place-items: center;
+	width: 14px;
+	height: 14px;
+}
+
+.rail-dot {
+	width: 8px;
+	height: 8px;
+	border: 2px solid var(--c);
+	background: #000;
+	opacity: 0.55;
+	transition: transform 160ms steps(2), opacity 160ms steps(2);
+}
+
+.rail-node[data-state="passed"] .rail-dot {
+	background: var(--c);
+	opacity: 0.6;
+}
+
+.rail-node[data-state="current"] .rail-dot {
+	background: var(--c);
+	opacity: 1;
+	transform: scale(1.25);
+	box-shadow: 0 0 0 2px #000, 0 0 8px var(--c);
+}
+
+.rail-node:hover .rail-dot,
+.rail-node:focus-visible .rail-dot {
+	opacity: 1;
+	transform: scale(1.4);
+}
+
+.rail-label {
+	display: none;
+	padding: 4px 8px;
+	border: 2px solid var(--c);
+	background: #000;
+	color: #fff;
+	font-size: 10px;
+}
+
+.rail-node:hover .rail-label,
+.rail-node:focus-visible .rail-label {
+	display: block;
+}
+
 /* "Start quest": bigger; once pressed it looks switched off. */
 .btn-start {
 	@apply px-6 py-3 text-[10px] sm:px-8 sm:py-3.5 sm:text-[13px];

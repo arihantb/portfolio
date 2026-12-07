@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { prefersReducedMotion } from "../lib/motion";
+import { storyOff } from "../lib/motion";
 
 /** Types `text` one character at a time, then calls `onDone`. */
 export const Typewriter = ({
@@ -23,7 +23,7 @@ export const Typewriter = ({
 
   useEffect(() => {
     if (finish) return; // (already showing everything)
-    if (prefersReducedMotion()) {
+    if (storyOff()) {
       setCount(text.length);
       onDone?.();
       return;

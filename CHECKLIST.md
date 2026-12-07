@@ -4,22 +4,23 @@ Work through these one at a time. Tick a box (`[x]`) when the item is done and v
 
 ## 1. Usability
 
-- [ ] **1.1 Skip the story.** A visible "skip the story / just show me the CV" button on the start screen that switches to plain scrolling (reuse the reduced-motion mode).
-- [ ] **1.2 Scroll feel.** Trackpad momentum, mobile fling, the scrollbar and Page Down all feel responsive under the scroll takeover.
-- [ ] **1.3 Progress indicator.** Show where you are and how far is left (e.g. `3/6 ▸ projects`).
-- [ ] **1.4 Deep links.** `/#work`, `/#contact` etc. land in the right place while the story is running.
+- [x] **1.1 Skip the story.** "skip the story → plain cv" on the start screen from the first frame, `[STORY:ON/OFF]` in the status bar, remembered across visits; `/?cv` links open straight in CV mode; the face stays in the player box; no villager or road in CV mode, LeetCode bosses shown beaten and the solved list filled in.
+- [x] **1.2 Scroll feel.** Fast scrolling no longer slows him down (walk clock bug), scrolling hard breaks into a run (up to 2.75×, fights/zoom/camp keep their pace), touch flicks coast, scrolling or ↓ / Space / Page Down on the start screen starts the quest, Home / End jump to start / save point. (Scrollbar: see 1.3.)
+- [x] **1.3 Progress indicator.** Clickable rail down the right edge (tablet and up): a node per section placed where it sits on the page, a fill for how far you are, `4/6 ▶ projects` on hover; click a node or the track to go there. Phones: `5/6 ▶ ~/leetcode` in the status bar and a progress line along its top.
+- [x] **1.4 Deep links.** Every section has an anchor (`#about`, `#work`, `#writing`, `#projects`, `#leetcode`, `#contact`; `#top` too): links open there in both modes (the knight sprints there in story mode), hash changes on the page go there, and the address bar follows the section being read. Also: the scrollbar is hidden on the home page (the rail replaces it), and the start screen no longer stalls when the page leaves it within its first second.
+- [x] **1.5 Sections fade as they leave.** Every section's content fades out in steps as it leaves through the top, like the start screen.
 
 ## 2. Content
 
-- [ ] **2.1 Project case studies.** Each door opens a short case study: problem, image/GIF, what you did, result.
+- [ ] **2.1 Project case studies.** Each door opens a short case study: problem, image/GIF, what you did, result. *Room layout built (`story` in `src/content.ts`: problem / approach / result / media / links); waiting on the write-ups and images.*
 - [ ] **2.2 Missing project links.** Add links (or a demo/screenshot) for Cube Ninja and Voice prescription.
 - [ ] **2.3 Data Mapping Co-Pilot room.** Its own door/room with a diagram, the ~40% result and the ICSE SEIP paper.
 - [ ] **2.4 Current research room.** The PhD work on explainable tree ensembles.
-- [x] **2.5 Copy fixes.** "puzzles (rubicks)" → "Rubik's cube"; dropped the repeated "exactly" in the bio. (Still open: keep "Linux paglu"?)
+- [x] **2.5 Copy fixes.** "puzzles (rubicks)" → "Rubik's cube"; dropped the repeated "exactly" in the bio. Kept "Linux paglu" on purpose.
 
 ## 3. Technical craft
 
-- [ ] **3.1 Absolute `og:image` / `twitter:image` URLs.**
+- [x] **3.1 Absolute `og:image` / `twitter:image` URLs** (https://portfolio-c2e3.onrender.com).
 - [ ] **3.2 Canonical link** in `index.html`.
 - [ ] **3.3 JSON-LD `Person` schema** (with links to GitHub, LinkedIn, Google Scholar/ORCID).
 - [ ] **3.4 `robots.txt` and `sitemap.xml`.**

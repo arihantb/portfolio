@@ -4,14 +4,13 @@ import { Markdown } from "../components/Markdown";
 import { PageShell } from "../components/PageShell";
 import {
   difficultyName,
-  LeetCodeData,
   leetcodeUrl,
-  loadLeetCode,
   loadNote,
   loadNotesIndex,
   Note,
   NotesIndex,
   notesRepoUrl,
+  useLeetCodeData,
 } from "../lib/leetcode";
 
 const COLOR = { E: "#00e436", M: "#ffa300", H: "#ff004d" } as const;
@@ -22,12 +21,11 @@ type NoteState = { status: "loading" } | { status: "none" } | { status: "error" 
 const LeetCodeProblem = () => {
   const rawId = useParams().id ?? "";
   const id = Number(rawId);
-  const [data, setData] = useState<LeetCodeData | null>(null);
+  const data = useLeetCodeData();
   const [index, setIndex] = useState<NotesIndex | null>(null);
   const [note, setNote] = useState<NoteState>({ status: "loading" });
 
   useEffect(() => {
-    loadLeetCode().then(setData);
     loadNotesIndex().then(setIndex);
   }, []);
 

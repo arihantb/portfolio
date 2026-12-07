@@ -10,13 +10,17 @@ import { Frame } from "../components/Frame";
 import { journey, Journey } from "../components/Journey";
 import { LeetCodeGrid } from "../components/LeetCodeGrid";
 import { PixelArt } from "../components/PixelArt";
+import { ProgressRail } from "../components/ProgressRail";
+import { hero } from "../lib/hero";
 import { Starfield } from "../components/Starfield";
 import { StatusBar } from "../components/StatusBar";
 import { Terminal } from "../components/Terminal";
 import { Typewriter } from "../components/Typewriter";
-import { email, links, projects, resumeUrl, work, writing } from "../content";
+import { CaseStudy, email, links, projects, resumeUrl, work, writing } from "../content";
 import { ICSE_BIBTEX, NAV_SECTIONS, toggleTerminal } from "../lib/hud";
 import { useSectionKeys } from "../lib/keyboard";
+import { prefersReducedMotion, setStorySkipped, storyOff, useStorySkipped } from "../lib/motion";
+import { useDeepLinks } from "../lib/deeplinks";
 import { useScrollScene } from "../lib/scroll";
 import { sfx } from "../lib/sfx";
 import {
@@ -76,6 +80,9 @@ const stats: [string, string][] = [
   ],
 ];
 
+/** The face in the "player 1" box in CV mode: idle, breathing, now and then a blink. */
+const faceFrames = [hero[0].idle0, hero[0].idle1, hero[0].idle0, hero[0].idle1, hero[0].blink];
+
 /** A few lines about me, typed out under the player box. */
 const aboutMe =
   "I started out as a software engineer and moved into a PhD in formal methods. " +
@@ -121,8 +128,19 @@ const SideQuests = ({ className = "" }: { className?: string }) => (
 const About = () => {
   const [prompted, setPrompted] = useState(false);
   const [named, setNamed] = useState(false);
+  // The name wipes in (900ms), then the rest boots in. Browsers don't end animations they aren't
+  // drawing (the start screen fades out as the page leaves it, e.g. for a /#leetcode link), so
+  // don't wait on the animation alone.
+  useEffect(() => {
+    if (!prompted || named) return;
+    const timer = window.setTimeout(() => setNamed(true), 1000);
+    return () => window.clearTimeout(timer);
+  }, [prompted, named]);
   // "Start quest" works once, until the story is restarted (R).
   const [started, setStarted] = useState(false);
+  // No story (skipped, or reduced motion): the page scrolls like a plain CV. Fixed for the
+  // life of the page: switching modes remounts it (see Home).
+  const [cv] = useState(storyOff);
   useEffect(() => {
     const reset = () => setStarted(false);
     const onStart = () => {
@@ -154,7 +172,9 @@ const About = () => {
       if (!p || !frame || !dl || !quests || !button) return;
       const floor = parseFloat(getComputedStyle(quests).fontSize) + 0.5;
       const ceiling = parseFloat(getComputedStyle(dl).fontSize) - 0.5;
-      const room = window.innerHeight - (window.innerWidth >= 640 ? 40 : 24); // the start screen's own height (see its min-height)
+      // The start screen's own height (see its min-height): the window, less the page's padding and
+      // the status bar along the bottom (28px, 30px on wider screens).
+      const room = window.innerHeight - (window.innerWidth >= 640 ? 70 : 52);
       const fits = (size: number) => {
         p.style.fontSize = `${size}px`;
         const spare = button.offsetTop - (quests.offsetTop + quests.offsetHeight);
@@ -184,9 +204,10 @@ const About = () => {
   return (
     <Frame
       title="~/arihant"
+      id="about"
       as="main"
       color={PICO.green}
-      className="whoami flex min-h-[calc(100svh-24px)] flex-col sm:min-h-[calc(100svh-40px)]"
+      className="whoami flex min-h-[calc(100svh-52px)] flex-col sm:min-h-[calc(100svh-70px)]"
     >
       <div data-fade className="flex flex-1 flex-col">
         <p className="label text-dim">
@@ -221,8 +242,16 @@ const About = () => {
               <div
                 data-road="10"
                 data-stop="start"
-                className="h-[48px] w-[48px] sm:h-[clamp(72px,11vh,128px)] sm:w-[clamp(72px,11vh,128px)]"
-              />
+                className="relative h-[48px] w-[48px] overflow-hidden sm:h-[clamp(72px,11vh,128px)] sm:w-[clamp(72px,11vh,128px)]"
+              >
+                {/* Without the story the adventurer starts out on the road, so the box keeps his
+                    face: the same close-up the story opens on (3×, centred on his face). */}
+                {cv && (
+                  <div className="absolute left-[-100%] top-[-62.5%] h-[300%] w-[300%]">
+                    <PixelArt sprite={faceFrames} scale={1} interval={650} className="h-full w-full" />
+                  </div>
+                )}
+              </div>
               <span className="label text-pico-green">player 1</span>
               {/* The road begins here, below the box: he teleports onto it (feet on the road) when the zoom ends. */}
               <span
@@ -275,25 +304,39 @@ const About = () => {
             <SideQuests className={sectionGap} />
           </section>
         )}
-        {/* Down in the middle: starts the journey (once, until a restart). */}
-        {named && (
-          <button
-            type="button"
-            disabled={started}
-            onClick={() => {
-              setStarted(true);
-              if (journey.start) journey.start();
-              else
+        {/* Down in the middle: starts the journey (once, until a restart), or with the story
+            skipped, goes straight to the quest log. Under it, from the first frame: the way to
+            switch between the two (not offered with reduced motion, where the story never plays). */}
+        <div className={`${gap} mt-auto flex flex-col items-center gap-[clamp(6px,1.2vh,14px)] self-center`}>
+          {named && (
+            <button
+              type="button"
+              disabled={started && !cv}
+              onClick={() => {
+                if (!cv && journey.start) {
+                  setStarted(true);
+                  return journey.start();
+                }
                 document
                   .getElementById("work")
-                  ?.scrollIntoView({ behavior: "smooth" });
-            }}
-            className={`boot btn btn-start ${gap} mt-auto self-center`}
-            style={{ ...boot(18), "--c": PICO.green } as CSSProperties}
-          >
-            {started ? "./start_quest [running]" : "▶ ./start_quest"}
-          </button>
-        )}
+                  ?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
+              }}
+              className="boot btn btn-start"
+              style={{ ...boot(18), "--c": PICO.green } as CSSProperties}
+            >
+              {cv ? "↓ ./read_cv" : started ? "./start_quest [running]" : "▶ ./start_quest"}
+            </button>
+          )}
+          {!prefersReducedMotion() && (
+            <button
+              type="button"
+              onClick={() => setStorySkipped(!cv)}
+              className="label px-2 py-0.5 text-dim hover:text-fg focus-visible:text-fg sm:py-1"
+            >
+              {cv ? "▶ play the story instead" : "skip the story → plain cv"}
+            </button>
+          )}
+        </div>
       </div>
       {/* The road leaves the start screen down the left lane (outside the fading content). */}
       {named && (
@@ -512,6 +555,56 @@ const RoadStrip = ({
   </div>
 );
 
+/** A project's story, in the room behind its door: what was there of problem, approach, result. */
+const StoryParts = ({ story, color }: { story: CaseStudy; color: string }) => {
+  const parts = (
+    [
+      ["problem", story.problem],
+      ["approach", story.approach],
+      ["result", story.result],
+    ] as const
+  ).filter(([, text]) => text);
+  if (!parts.length) return null;
+  return (
+    <dl className="mt-4 space-y-3">
+      {parts.map(([name, text]) => (
+        <div key={name}>
+          <dt className="label" style={{ color }}>
+            # {name}
+          </dt>
+          <dd className="mt-1 text-[0.9rem] leading-relaxed text-fg/80">{text}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+};
+
+/** A screenshot or GIF, or a short clip that plays muted on a loop (only when asked, with
+    reduced motion), framed in the project's colour. */
+const StoryMedia = ({ media, color }: { media: { src: string; alt: string }; color: string }) => {
+  const clip = /\.(mp4|webm)$/i.test(media.src);
+  const still = prefersReducedMotion();
+  return (
+    <figure className="min-w-0 self-start border-2 bg-bg p-1" style={{ borderColor: color }}>
+      {clip ? (
+        <video
+          src={media.src}
+          aria-label={media.alt}
+          className="block h-auto w-full"
+          muted
+          loop
+          playsInline
+          autoPlay={!still}
+          controls={still}
+          preload="metadata"
+        />
+      ) : (
+        <img src={media.src} alt={media.alt} loading="lazy" className="block h-auto w-full" />
+      )}
+    </figure>
+  );
+};
+
 /** Projects as a lamp-lit hall of doors on a branch of the road. Pick one and the knight walks in. */
 const Doors = () => {
   const [open, setOpen] = useState<number | null>(null);
@@ -618,30 +711,53 @@ const Doors = () => {
       >
         {project && style ? (
           <div className="room-in">
-            <p className="label" style={{ color: style.color }}>
-              $ cd ~/projects/{style.short} · {project.period}
-            </p>
-            <p className="mt-2 sm:mt-3">{project.title}</p>
-            <p className="mt-1 text-[0.9rem] leading-relaxed text-dim">
-              {project.note}
-            </p>
-            {project.tags && project.tags.length > 0 && (
-              <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Technologies">
-                {project.tags.map((tag) => (
-                  <li
-                    key={tag}
-                    className="label border border-ghost px-2 py-0.5 text-dim"
-                    style={{ borderColor: `${style.color}55` }}
-                  >
-                    {tag}
-                  </li>
+            <div
+              className={
+                project.story?.media
+                  ? "grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,42%)] sm:gap-7"
+                  : ""
+              }
+            >
+              <div className="min-w-0">
+                <p className="label" style={{ color: style.color }}>
+                  $ cd ~/projects/{style.short} · {project.period}
+                </p>
+                <p className="mt-2 sm:mt-3">{project.title}</p>
+                <p className="mt-1 text-[0.9rem] leading-relaxed text-dim">
+                  {project.note}
+                </p>
+                {project.story && <StoryParts story={project.story} color={style.color} />}
+                {project.tags && project.tags.length > 0 && (
+                  <ul className="mt-3 flex flex-wrap gap-1.5" aria-label="Technologies">
+                    {project.tags.map((tag) => (
+                      <li
+                        key={tag}
+                        className="label border border-ghost px-2 py-0.5 text-dim"
+                        style={{ borderColor: `${style.color}55` }}
+                      >
+                        {tag}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              {project.story?.media && (
+                <StoryMedia media={project.story.media} color={style.color} />
+              )}
+            </div>
+            {(project.href || project.story?.links?.length) && (
+              <div className="mt-5 flex flex-wrap gap-4">
+                {project.href && (
+                  <External href={project.href} className="btn">
+                    view code ↗
+                  </External>
+                )}
+                {project.story?.links?.map((link) => (
+                  <External key={link.href} href={link.href} className="btn">
+                    {link.label} ↗
+                  </External>
                 ))}
-              </ul>
-            )}
-            {project.href && (
-              <External href={project.href} className="btn mt-5">
-                view code ↗
-              </External>
+              </div>
             )}
           </div>
         ) : (
@@ -893,10 +1009,24 @@ const NavMenu = () => {
 
 /* --------------------------------------------------------------------- page */
 
+/** Switching between the story and the plain CV remounts the whole page in the new mode. */
 export const Home = () => {
+  const skipped = useStorySkipped();
+  return <HomePage key={skipped ? "cv" : "story"} />;
+};
+
+const HomePage = () => {
   const root = useRef<HTMLDivElement>(null);
   useScrollScene();
   useSectionKeys();
+  useDeepLinks();
+  // The progress rail stands in for the scrollbar here (and would sit under it): hide it while
+  // this page is up. Other pages keep theirs.
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.add("hide-scrollbar");
+    return () => root.classList.remove("hide-scrollbar");
+  }, []);
 
   return (
     <div id="top" ref={root} className="relative mx-auto max-w-5xl overflow-x-clip px-2.5 py-3 sm:px-5 sm:py-5">
@@ -904,6 +1034,7 @@ export const Home = () => {
       <NavMenu />
       <Terminal />
       <StatusBar />
+      <ProgressRail />
       <Journey container={root} />
       <About />
 
@@ -912,15 +1043,15 @@ export const Home = () => {
           <Quest />
         </Frame>
 
-        <Frame title="~/writing" color={PICO.yellow}>
+        <Frame title="~/writing" id="writing" color={PICO.yellow}>
           <Achievement />
         </Frame>
 
-        <Frame title="~/projects" color={PICO.pink}>
+        <Frame title="~/projects" id="projects" color={PICO.pink}>
           <Doors />
         </Frame>
 
-        <Frame title="~/leetcode" color={PICO.blue}>
+        <Frame title="~/leetcode" id="leetcode" color={PICO.blue}>
           <LeetCodeGrid />
         </Frame>
 

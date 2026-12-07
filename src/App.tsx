@@ -13,11 +13,13 @@ const LegacyProblemRedirect = () => {
   return <Navigate to={`/leetcode/${id}`} replace />;
 };
 
-/** Scroll to the top on navigation, or to the #hash target if there is one. */
+/** Scroll to the top on navigation, or to the #hash target if there is one. (On the home page
+    the camera owns the scroll position: there, sections' anchors are handled by lib/deeplinks.) */
 const ScrollManager = () => {
   const { pathname, hash } = useLocation();
 
   useEffect(() => {
+    if (pathname === "/") return;
     if (hash) {
       document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
     } else {

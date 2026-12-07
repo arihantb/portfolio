@@ -1,6 +1,6 @@
 import React, { memo, RefObject, useEffect, useRef, useState } from "react";
 import { getHud, subscribeHud, updateHud } from "../lib/hud";
-import { prefersReducedMotion } from "../lib/motion";
+import { prefersReducedMotion, storyOff } from "../lib/motion";
 import { hero, HeroFrame, HERO_SIZE } from "../lib/hero";
 import { sfx } from "../lib/sfx";
 import { cobbleTile, dirtTile, grassTile, PALETTE, pigeon, slash, torchSmall, trophySmall } from "../lib/sprites";
@@ -195,9 +195,12 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
   const [dmgPop, setDmgPop] = useState<{ id: number; text: string; crit: boolean } | null>(null);
 
   useEffect(() => subscribeHud((st) => setGodMode(st.godMode)), []);
+  /** No story (skipped, or reduced motion): no adventurer and no road; the page is a plain CV.
+      Fixed for the life of the page (switching modes remounts it). */
+  const [cv] = useState(storyOff);
 
   useEffect(() => {
-    const reduced = prefersReducedMotion();
+    const reduced = storyOff(); // (reduced motion, or the visitor skipped the story)
     const progress = new Map<string, number>(); // gate id → 0…1
     const p = (id: string) => progress.get(id) ?? 0;
 
@@ -270,6 +273,15 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       cam: NaN,
       camV: 0,
       preScroll: NaN,
+      /** Before the start: the whole start screen has been seen (its bottom is on screen). */
+      preAtEnd: true,
+      /** Before the start: scrolling down past the end of the start screen, so far. */
+      pull: 0,
+      /** How hard the reader is scrolling: recent scroll input, decaying (see scrollWalk). */
+      push: 0,
+      pushAt: 0,
+      /** How fast his legs go: 1 walking, more when he runs. */
+      stride: 1,
       // Positions cached by the layout pass (container coordinates), so the frame needn't measure.
       panes: [] as { top: number; bottom: number }[],
       arenaPane: -1,
@@ -738,9 +750,10 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         // Once beaten, a boss lies dead where it fell (seen only in his light) and stays dead.
         const at = s.carcassAt[m];
         const fallen = p(`fight${m}`) >= 1;
-        const seen = fallen && !!at && Math.hypot(at.cx - s.x, at.cy - s.y) < (wide ? 130 : 96) + at.w / 4;
+        // (No story: the LeetCode road looks as the finished story leaves it, every boss beaten.)
+        const seen = reduced || (fallen && !!at && Math.hypot(at.cx - s.x, at.cy - s.y) < (wide ? 130 : 96) + at.w / 4);
         if (carcass && seen !== carcass.hasAttribute("data-near")) carcass.toggleAttribute("data-near", seen);
-        if (s.complete) {
+        if (s.complete || reduced) {
           boss.removeAttribute("data-appear");
           document.querySelector(`[data-solved="${m}"]`)?.setAttribute("data-show", "");
           continue;
@@ -839,13 +852,19 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         s.healthShown = nextHealth;
         setHealth(nextHealth);
       }
+      // No camera without the story: the current pane is the one nearest the middle of the screen.
+      if (reduced && s.panes.length) {
+        const mid = window.scrollY + window.innerHeight / 2 - s.pageTop;
+        const gapTo = (q: { top: number; bottom: number }) => (mid < q.top ? q.top - mid : mid > q.bottom ? mid - q.bottom : 0);
+        s.pane = s.panes.reduce((best, q, i) => (gapTo(q) < gapTo(s.panes[best]) ? i : best), 0);
+      }
       updateHud({ pane: s.pane, tier: s.tier, hp: Math.round(health * 100) / 100, complete: s.complete });
 
       // Animation state.
       const walking = !reduced && now - s.lastMove < 140;
       let next: HeroFrame;
       if (attacking && s.fightPhase === "knight" && !s.jumping) next = (["windup", "slash", "follow"] as const)[Math.floor(now / 100) % 3];
-      else if (walking || s.jumping) next = (["walk0", "walk1", "walk2", "walk3"] as const)[Math.floor(now / (s.jumping ? 55 : 130)) % 4];
+      else if (walking || s.jumping) next = (["walk0", "walk1", "walk2", "walk3"] as const)[Math.floor(now / (s.jumping ? 55 : Math.max(60, 130 / s.stride))) % 4];
       else if (atRest) next = Math.floor(now / 900) % 2 ? "sit1" : "sit0";
       else if (!reduced && now % 3400 < 140) next = "blink";
       else next = !reduced && Math.floor(now / 650) % 2 ? "idle1" : "idle0";
@@ -929,6 +948,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
         const h = q.bottom - q.top;
         const edge = 16;
         let top: number;
+        if (!s.started) s.preAtEnd = true;
         if (h <= vh - 8) top = q.top + h / 2 - vh / 2;
         else {
           const lo = q.top - edge;
@@ -936,6 +956,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
           if (!s.started) {
             if (Number.isNaN(s.preScroll)) s.preScroll = lo;
             s.preScroll = Math.min(hi, Math.max(lo, s.preScroll));
+            s.preAtEnd = s.preScroll >= hi - 1;
             top = s.preScroll;
           } else {
             top = Math.min(hi, Math.max(lo, s.y - vh * 0.55));
@@ -1180,27 +1201,38 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     };
 
     /** Walks the story to a position at a steady pace (fights back are skipped over at once). */
-    const walkTo = (target: number, done?: () => void, overridePace?: number) => {
+    /** When the walk under way last stepped. A walk redirected mid-stride (every scroll event
+        does that) carries on from there: starting the clock afresh each time would lose the time
+        since the last frame, so the faster the input came, the slower he went. */
+    let walkStepAt = 0;
+    const walkTo = (target: number, done?: () => void, overridePace?: number, run = 1) => {
       const token = ++autoplay;
+      const underway = autoTarget !== null;
       autoTarget = target;
       let at = storyNow();
-      let last = performance.now();
+      let last = underway ? walkStepAt : performance.now();
       const step = () => {
         if (token !== autoplay) return;
         const now = performance.now();
         const dt = Math.min(0.05, (now - last) / 1000);
-        last = now;
+        last = walkStepAt = now;
         const back = target < at;
         const { item, start } = itemAt(back ? at - 0.01 : at);
         if (back && item?.kind === "gate" && !replaysBackwards(item)) at = start; // these don't replay
         if (!back && item?.kind === "gate" && oneWay(item) && p(item.id) > 0) at = Math.min(target, Math.max(at, start + p(item.id) * item.length)); // resume (or skip, if done)
         const slow = !overridePace && item?.kind === "gate" && !back && !s.complete ? CAMP_PACE[item.id] : undefined; // the camp, the first time through
-        const pace = overridePace ?? slow ?? (item?.kind === "gate" ? (item.fight !== undefined ? PACE.fight : item.id === "zoom" ? PACE.zoom : PACE.walk) : PACE.walk);
+        const base = overridePace ?? slow ?? (item?.kind === "gate" ? (item.fight !== undefined ? PACE.fight : item.id === "zoom" ? PACE.zoom : PACE.walk) : PACE.walk);
+        // Scrolled hard, he runs, but only where he would walk: fights, the opening zoom and the
+        // camp keep their own pace, so nothing is skipped.
+        const running = run > 1 && base === PACE.walk && !overridePace && !slow;
+        const pace = running ? base * run : base;
+        s.stride = running ? run : 1;
         at = back ? Math.max(target, at - pace * dt) : Math.min(target, at + pace * dt);
         seek(at, back);
         s.lastInput = now;
         if (at !== target) requestAnimationFrame(step);
         else {
+          s.stride = 1;
           autoTarget = null;
           autoTargetD = null;
           done?.();
@@ -1212,7 +1244,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     /** Jump directly to a section (0..5), sprinting the knight along the road at high speed. */
     journey.jumpTo = (section: number) => {
       if (reduced) {
-        document.querySelectorAll<HTMLElement>(".frame")[section]?.scrollIntoView({ behavior: "auto" });
+        document.querySelectorAll<HTMLElement>(".frame")[section]?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" });
         return;
       }
       const go = () => {
@@ -1441,43 +1473,96 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     const normalise = (event: WheelEvent) =>
       event.deltaMode === 1 ? event.deltaY * 16 : event.deltaMode === 2 ? event.deltaY * window.innerHeight : event.deltaY;
 
-    /** Scrolling doesn't move the page directly: it tells him where to head, and he walks
-        there at his steady pace, however hard the wheel or the page is flicked. */
+    /** Scrolling doesn't move the page directly: it tells him where to head, and he walks there.
+        A gentle scroll walks him; scrolling hard (a fast trackpad swipe, a spun wheel, a flick)
+        breaks him into a run, up to RUN_MAX times his pace, and lets him head further ahead. */
+    const RUN_MAX = 2.75;
     const scrollWalk = (delta: number) => {
       if (!s.track.length) return;
+      // How hard: the scroll asked for over roughly the last quarter of a second.
+      const t = performance.now();
+      s.push = s.push * Math.exp(-(t - s.pushAt) / 250) + Math.abs(delta);
+      s.pushAt = t;
+      const run = Math.min(RUN_MAX, Math.max(1, 1 + (s.push - 300) / 400));
       const now = storyNow();
       const total = s.track.reduce((sum, item) => sum + (item.kind === "scroll" ? item.s1 - item.s0 : item.length), 0);
       const base = autoTarget ?? now;
-      const target = Math.max(0, Math.min(total, now + 360, Math.max(now - 360, base + delta)));
+      const reach = 360 * run;
+      const target = Math.max(0, Math.min(total, now + reach, Math.max(now - reach, base + delta)));
       autoTargetD = null;
-      if (Math.abs(target - now) > 0.5) walkTo(target);
+      if (Math.abs(target - now) > 0.5) walkTo(target, undefined, undefined, run);
+    };
+
+    /** The quest starts the way the start button starts it. */
+    const startQuest = () => {
+      if (s.started || !s.track.length || !journey.start) return;
+      window.dispatchEvent(new Event("journey-start")); // (the start screen shows its button as running)
+      journey.start();
+    };
+
+    /** Before the start, scrolling moves through a start screen taller than the window; scrolling
+        on down past its end starts the quest, rather than doing nothing. */
+    const PULL_TO_START = 160;
+    const preStart = (delta: number) => {
+      s.preScroll += delta;
+      if (delta <= 0 || !s.preAtEnd) return void (s.pull = 0);
+      s.pull += delta;
+      if (s.pull > PULL_TO_START) {
+        s.pull = 0;
+        startQuest();
+      }
+    };
+
+    /** Scroll input once the story is under way. */
+    const onScrollInput = (delta: number) => {
+      if (s.locked || s.jumping || s.mode === "door") return;
+      if (s.mode === "inside") return void exitDoor();
+      scrollWalk(delta);
     };
 
     const onWheel = (event: WheelEvent) => {
       if (reduced) return;
       if (event.target instanceof Element && event.target.closest("[data-nav-menu]")) return;
       event.preventDefault();
-      if (!s.started) return void (s.preScroll += normalise(event)); // (a start screen taller than the window)
-      if (s.locked || s.jumping || s.mode === "door") return;
-      if (s.mode === "inside") return void exitDoor();
-      scrollWalk(normalise(event));
+      if (!s.started) return preStart(normalise(event));
+      onScrollInput(normalise(event));
     };
 
+    // Touch: the finger drags him along, and a flick carries on after it lifts, as a native
+    // fling would. The flick's speed comes from the last tenth of a second of the drag.
     let touchY = 0;
+    let touchOnMenu = false;
+    let samples: { t: number; y: number }[] = [];
+    const TOUCH_GAIN = 1.5;
     const onTouchStart = (event: TouchEvent) => {
       touchY = event.touches[0]?.clientY ?? 0;
+      touchOnMenu = event.target instanceof Element && !!event.target.closest("[data-nav-menu]");
+      samples = [{ t: performance.now(), y: touchY }];
     };
     const onTouchMove = (event: TouchEvent) => {
-      if (event.target instanceof Element && event.target.closest("[data-nav-menu]")) return;
+      if (touchOnMenu) return;
       const yNow = event.touches[0]?.clientY ?? 0;
       const delta = touchY - yNow;
       touchY = yNow;
+      const t = performance.now();
+      samples.push({ t, y: yNow });
+      samples = samples.filter((sample) => t - sample.t < 100);
       if (reduced) return;
       event.preventDefault();
-      if (!s.started) return void (s.preScroll += delta);
-      if (s.locked || s.jumping || s.mode === "door") return;
-      if (s.mode === "inside") return void exitDoor();
-      scrollWalk(delta * 1.5);
+      if (!s.started) return preStart(delta);
+      onScrollInput(delta * TOUCH_GAIN);
+    };
+    const onTouchEnd = () => {
+      if (reduced || touchOnMenu || samples.length < 2) return;
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      samples = [];
+      if (performance.now() - last.t > 60) return; // (the finger stopped before lifting: no flick)
+      const velocity = (first.y - last.y) / Math.max(16, last.t - first.t); // px per ms, + is down the page
+      if (Math.abs(velocity) < 0.3) return;
+      const fling = velocity * 320; // how far a native fling at that speed roughly coasts
+      if (!s.started) return preStart(fling);
+      onScrollInput(fling * TOUCH_GAIN);
     };
 
     // Konami code easter egg: ↑ ↑ ↓ ↓ ← → ← → b a → Verified Hero golden aura!
@@ -1511,9 +1596,21 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       if (!SCROLL_KEYS.has(event.key)) return;
       if (reduced) return;
       if (event.target instanceof Element && event.target.closest("button, a, input, textarea") && (event.key === " " || event.key === "Enter")) return;
+      const down = event.key === "ArrowDown" || event.key === "PageDown" || (event.key === " " && !event.shiftKey);
       if (!s.started) {
         event.preventDefault();
         event.stopImmediatePropagation();
+        // ↓, Page Down and Space go on through the start screen, then start the quest.
+        if (!down) return;
+        if (s.preAtEnd) startQuest();
+        else s.preScroll += window.innerHeight * 0.6;
+        return;
+      }
+      // Home and End: the start, and the save point (as the status bar's first and last buttons).
+      if ((event.key === "Home" || event.key === "End") && s.mode === "path" && !s.locked) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        journey.jumpTo?.(event.key === "Home" ? 0 : 5);
         return;
       }
       if (s.locked || s.mode !== "path") {
@@ -1546,6 +1643,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     window.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("touchstart", onTouchStart, { passive: true });
     window.addEventListener("touchmove", onTouchMove, { passive: false });
+    window.addEventListener("touchend", onTouchEnd, { passive: true });
     window.addEventListener("keydown", onKey, { capture: true });
     // The page only moves with the camera: no native scrolling (or scrollbar) while it runs.
     const root = document.documentElement;
@@ -1565,6 +1663,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       window.removeEventListener("wheel", onWheel);
       window.removeEventListener("touchstart", onTouchStart);
       window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
       window.removeEventListener("keydown", onKey, { capture: true });
       root.style.overflow = "";
     };
@@ -1576,7 +1675,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
     <>
       {/* The road: cobblestones on a pebbly dirt verge. Drawn in page coordinates inside a
           small window that follows the knight, so only the stretch around him is painted. */}
-      <svg ref={svg} aria-hidden className="road pointer-events-none absolute left-0 top-0 z-10" shapeRendering="crispEdges">
+      <svg ref={svg} aria-hidden className={`road pointer-events-none absolute left-0 top-0 z-10 ${cv ? "hidden" : ""}`} shapeRendering="crispEdges">
         <RoadDefs />
         <RoadLayers />
       </svg>
@@ -1584,7 +1683,7 @@ export const Journey = ({ container }: { container: RefObject<HTMLDivElement> })
       <div
         ref={sprite}
         aria-hidden
-        className={`hero-sprite pointer-events-none absolute left-0 top-0 z-40 ${visible ? "spawn" : "invisible"} ${godMode ? "god-mode" : ""}`}
+        className={`hero-sprite pointer-events-none absolute left-0 top-0 z-40 ${cv ? "hidden" : visible ? "spawn" : "invisible"} ${godMode ? "god-mode" : ""}`}
       >
         <span className="torch-aura" aria-hidden />
         {sparkle > 0 && (

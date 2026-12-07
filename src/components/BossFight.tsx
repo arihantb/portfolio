@@ -1,5 +1,5 @@
 import { CSSProperties } from "react";
-import summary from "../data/leetcode-summary.json";
+import { useLeetCodeSummary } from "../lib/leetcode";
 import { dragon, goblin, slime, Sprite } from "../lib/sprites";
 import { PixelArt } from "./PixelArt";
 
@@ -31,24 +31,27 @@ export const bosses: Boss[] = [
 ];
 
 /** "Problems solved": each boss's bar lands here once it is beaten (beside the player stats). */
-export const SolvedPanel = () => (
-  <div className="flex flex-col items-end gap-2" aria-label="Problems solved">
-    <p className="label text-dim">problems solved</p>
-    {bosses.map((boss, m) => {
-      const { solved, total } = summary[boss.level];
-      return (
-        <div key={boss.name} data-solved={m} className="solved-row flex items-center gap-2">
-          <span className="text-[0.65rem] tabular-nums text-dim sm:text-[0.75rem]">
-            {solved}/{total} {boss.level}
-          </span>
-          <div className="h-2.5 w-20 border border-faint bg-ghost p-px sm:w-32">
-            <div className="h-full" style={{ width: `${(solved / total) * 100}%`, background: boss.color }} />
+export const SolvedPanel = () => {
+  const summary = useLeetCodeSummary();
+  return (
+    <div className="flex flex-col items-end gap-2" aria-label="Problems solved">
+      <p className="label text-dim">problems solved</p>
+      {bosses.map((boss, m) => {
+        const { solved, total } = summary[boss.level];
+        return (
+          <div key={boss.name} data-solved={m} className="solved-row flex items-center gap-2">
+            <span className="text-[0.65rem] tabular-nums text-dim sm:text-[0.75rem]">
+              {solved}/{total} {boss.level}
+            </span>
+            <div className="h-2.5 w-20 border border-faint bg-ghost p-px sm:w-32">
+              <div className="h-full" style={{ width: `${(solved / total) * 100}%`, background: boss.color }} />
+            </div>
           </div>
-        </div>
-      );
-    })}
-  </div>
-);
+        );
+      })}
+    </div>
+  );
+};
 
 export const BossFight = () => (
   <div className="boss-road relative mt-6 h-[154px] [--gap:56px] [--half:24px] [--lane:48px] sm:h-[178px] sm:[--gap:84px] sm:[--half:36px] sm:[--lane:72px]">

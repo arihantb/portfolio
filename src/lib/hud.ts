@@ -4,6 +4,8 @@
  */
 
 export interface NavSection {
+  /** The section's anchor: /#projects links to it. */
+  id: string;
   label: string;
   short: string;
   color: string;
@@ -11,12 +13,12 @@ export interface NavSection {
 }
 
 export const NAV_SECTIONS: NavSection[] = [
-  { label: "~/arihant", short: "arihant", color: "#00e436", index: 0 },
-  { label: "~/quest_log", short: "quest_log", color: "#00e436", index: 1 },
-  { label: "~/writing", short: "writing", color: "#ffec27", index: 2 },
-  { label: "~/projects", short: "projects", color: "#ff77a8", index: 3 },
-  { label: "~/leetcode", short: "leetcode", color: "#29adff", index: 4 },
-  { label: "~/save_point", short: "save_point", color: "#ffa300", index: 5 },
+  { id: "about", label: "~/arihant", short: "arihant", color: "#00e436", index: 0 },
+  { id: "work", label: "~/quest_log", short: "quest_log", color: "#00e436", index: 1 },
+  { id: "writing", label: "~/writing", short: "writing", color: "#ffec27", index: 2 },
+  { id: "projects", label: "~/projects", short: "projects", color: "#ff77a8", index: 3 },
+  { id: "leetcode", label: "~/leetcode", short: "leetcode", color: "#29adff", index: 4 },
+  { id: "contact", label: "~/save_point", short: "save_point", color: "#ffa300", index: 5 },
 ];
 
 export const TIER_NAMES = [

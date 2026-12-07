@@ -10,7 +10,8 @@ import { prefersReducedMotion } from "./motion";
  *  .step           [data-show] while on screen; removed again once scrolled past,
  *                  so content appears on the way down and disappears on the way up.
  *  [data-scrub]    --s (0…1): how far the reader is through the element.
- *  [data-fade]     the hero: fades in steps as you scroll away.
+ *  [data-fade]     the hero: fades in steps as you scroll away. Every other window's content
+ *                  fades in steps too, as it leaves through the top.
  */
 
 const GLYPHS = "█▓▒░#@$%&*+=<>/";
@@ -45,6 +46,8 @@ export const useScrollScene = () => {
   useEffect(() => {
     const reduced = prefersReducedMotion();
     const frames = new Map<HTMLElement, FrameState>();
+    /** How faded each window's content is (0…1), so it is only written when it changes. */
+    const fades = new WeakMap<HTMLElement, number>();
     let raf = 0;
     let last = performance.now();
 
@@ -124,6 +127,22 @@ export const useScrollScene = () => {
         const s = reduced ? 1 : quantise(clamp((vh * 0.6 - rect.top) / rect.height), 48);
         if (element.style.getPropertyValue("--s") !== String(s)) element.style.setProperty("--s", String(s));
       });
+
+      // Every other window's content fades the same way as it leaves through the top: from when
+      // its bottom edge is 60% of the way down the screen to when it is 15% down, so it's gone
+      // once the next window has the screen (and a window taller than the screen stays put while
+      // you're still in it). Its border and title are left alone: they un-draw (above).
+      if (!reduced) {
+        frameList.forEach((frame, i) => {
+          if (frame.querySelector("[data-fade]")) return; // (the hero: below)
+          const amount = quantise(clamp((vh * 0.6 - frameRects[i].bottom) / (vh * 0.45)), 8);
+          if (fades.get(frame) === amount) return;
+          fades.set(frame, amount);
+          frame
+            .querySelectorAll<HTMLElement>(":scope > :not(.edge):not(.frame-title)")
+            .forEach((child) => (child.style.opacity = amount ? String(1 - amount) : ""));
+        });
+      }
 
       // Hero drifting away.
       if (!reduced) {

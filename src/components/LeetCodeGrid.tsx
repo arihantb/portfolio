@@ -4,14 +4,13 @@ import { prefersReducedMotion } from "../lib/motion";
 import {
   Difficulty,
   difficultyName,
-  LeetCodeData,
-  loadLeetCode,
   loadNotesIndex,
   NotesIndex,
   ProblemRow,
+  useLeetCodeData,
+  useLeetCodeSummary,
 } from "../lib/leetcode";
 import { sfx } from "../lib/sfx";
-import summary from "../data/leetcode-summary.json";
 import { BossFight, SolvedPanel } from "./BossFight";
 
 const COLOR: Record<Difficulty, string> = { E: "#00e436", M: "#ffa300", H: "#ff004d" };
@@ -36,7 +35,8 @@ export const LeetCodeGrid = () => {
   const progressRef = useRef(0);
   const hoveredIndex = useRef(-1);
 
-  const [data, setData] = useState<LeetCodeData | null>(null);
+  const data = useLeetCodeData();
+  const summary = useLeetCodeSummary();
   const [notes, setNotes] = useState<NotesIndex | null>(null);
   const [filter, setFilter] = useState<GridFilter>("all");
   const [query, setQuery] = useState("");
@@ -45,7 +45,6 @@ export const LeetCodeGrid = () => {
   const [, setProgress] = useState(0);
 
   useEffect(() => {
-    loadLeetCode().then(setData);
     loadNotesIndex().then(setNotes);
   }, []);
 
@@ -202,8 +201,15 @@ export const LeetCodeGrid = () => {
           <p className="mt-2 font-pixel text-2xl tabular-nums text-pico-yellow sm:mt-3 sm:text-4xl">
             {count.toLocaleString()}
           </p>
-          <p className="mt-1.5 text-dim sm:mt-2">
-            solved · rank <span className="text-fg">#{summary.ranking.toLocaleString()}</span>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-dim sm:mt-2">
+            <span>
+              solved · rank <span className="text-fg">#{summary.ranking.toLocaleString()}</span>
+            </span>
+            {summary.live && (
+              <span className="label inline-flex items-center gap-1 text-pico-green" title="Live from LeetCode">
+                <span aria-hidden>●</span>live
+              </span>
+            )}
           </p>
         </div>
         <SolvedPanel />
