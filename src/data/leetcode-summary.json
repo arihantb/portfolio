@@ -1,6 +1,6 @@
 {
-  "solved": 2534,
-  "ranking": 1039,
+  "solved": 2535,
+  "ranking": 1041,
   "easy": {
     "solved": 825,
     "total": 980
@@ -10,8 +10,8 @@
     "total": 2162
   },
   "hard": {
-    "solved": 425,
+    "solved": 426,
     "total": 1000
   },
-  "syncedAt": "2026-12-14T00:52:04.173Z"
+  "syncedAt": "2026-12-14T19:03:11.822Z"
 }
